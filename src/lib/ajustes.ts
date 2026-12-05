@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { contarUso, lerConfig, salvarConfig } from "./db";
 import type { Config } from "./obra";
+import type { Por } from "./db";
 import { ConfigSchema } from "./validar";
 
 export type Renomear = { campo: "area" | "tipo" | "pago_por"; de: string; para: string };
 
 // Confere e salva os ajustes. Devolve o texto do erro, ou null se deu certo.
-export async function checarESalvar(cfgBruto: unknown, renomearBruto: unknown): Promise<string | null> {
+export async function checarESalvar(cfgBruto: unknown, renomearBruto: unknown, por: Por = "tela", nota: string | null = null): Promise<string | null> {
   const p = ConfigSchema.safeParse(cfgBruto);
   if (!p.success) return p.error.issues[0]?.message ?? "Dados inválidos";
   const cfg = p.data;
@@ -25,7 +26,7 @@ export async function checarESalvar(cfgBruto: unknown, renomearBruto: unknown): 
       return `"${u.nome}" tem ${u.n} gasto(s) lançado(s) e não pode ser apagado. Dá para renomear.`;
     }
   }
-  await salvarConfig(cfg, renomear);
+  await salvarConfig(cfg, renomear, por, nota);
   return null;
 }
 
@@ -45,6 +46,7 @@ export const ACOES = [
   "tirar_pessoa",
   "lado_pessoa",
   "divisao",
+  "orcamento_area",
 ] as const;
 
 export const MudancaSchema = z.object({
@@ -54,6 +56,7 @@ export const MudancaSchema = z.object({
   dividida: z.boolean().nullable().describe("nova_area e area_dividida: true se entra na divisão pai/tia"),
   lado: z.enum(["pai", "tia"]).nullable().describe("nova_pessoa e lado_pessoa"),
   percentual_pai: z.number().nullable().describe("divisao: percentual do pai, de 0 a 100; a tia fica com o resto"),
+  valor: z.number().nullable().describe("orcamento_area: valor previsto em reais para a área; null tira a previsão"),
   resumo: z.string().describe("frase curta dizendo a mudança, para a pessoa confirmar"),
 });
 export type Mudanca = z.infer<typeof MudancaSchema>;
@@ -135,6 +138,13 @@ export async function aplicarMudanca(m: Mudanca): Promise<string | null> {
       p.lado = m.lado;
       break;
     }
+    case "orcamento_area": {
+      const a = acharArea();
+      if (!a) return falta("áreas");
+      if (m.valor != null && m.valor < 0) return "O valor previsto não pode ser negativo.";
+      a.orcamento = m.valor ?? null;
+      break;
+    }
     case "divisao": {
       const pai = m.percentual_pai;
       if (pai == null || pai < 0 || pai > 100) return "O percentual precisa estar entre 0 e 100.";
@@ -142,5 +152,5 @@ export async function aplicarMudanca(m: Mudanca): Promise<string | null> {
       break;
     }
   }
-  return checarESalvar(cfg, renomear);
+  return checarESalvar(cfg, renomear, "chat", m.resumo);
 }

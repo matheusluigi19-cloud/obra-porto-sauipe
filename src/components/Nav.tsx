@@ -12,16 +12,16 @@ export default function Nav({ papel }: { papel: Papel | null }) {
     ...(papel === "admin" ? [{ href: "/chat", rotulo: "Registrar" }, { href: "/ajustes", rotulo: "Ajustes" }] : []),
   ];
   return (
-    <nav className="sticky bottom-0 z-10 order-last flex border-t border-stone-700 bg-stone-900 text-center text-lg font-semibold md:top-0 md:order-first md:border-b md:border-t-0">
+    <nav className="sticky bottom-0 z-10 order-last flex gap-1 border-t border-stone-800 bg-stone-950 p-1 text-center text-lg font-semibold md:top-0 md:order-first md:border-b md:border-t-0">
       {itens.map((i) => {
         const ativo = i.href === "/" ? p === "/" : p.startsWith(i.href);
         return (
-          <Link key={i.href} href={i.href} className={`flex-1 px-2 py-4 ${ativo ? "bg-blue-950 text-blue-300" : "text-stone-300"}`}>
+          <Link key={i.href} href={i.href} className={`flex-1 rounded-xl px-2 py-3 ${ativo ? "bg-stone-800 text-white" : "text-stone-400"}`}>
             {i.rotulo}
           </Link>
         );
       })}
-      <a href="/sair" className="p-4 text-base font-normal text-stone-400">Sair</a>
+      <a href="/sair" className="px-3 py-3 text-base font-normal text-stone-500">Sair</a>
     </nav>
   );
 }

@@ -35,6 +35,17 @@ async function preparar() {
       criado_em timestamptz not null default now()
     )`;
   await sql`create table if not exists config (chave text primary key, valor jsonb not null, atualizado_em timestamptz not null default now())`;
+  await sql`
+    create table if not exists historico (
+      id serial primary key,
+      quando timestamptz not null default now(),
+      acao text not null,
+      por text not null,
+      lancamento_id int,
+      antes jsonb,
+      depois jsonb,
+      nota text
+    )`;
   const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from lancamentos`;
   if (n === 0) {
     for (const l of seed as Record<string, unknown>[]) {
@@ -94,26 +105,71 @@ export async function listar(): Promise<Lancamento[]> {
 
 export type NovoLancamento = Omit<Lancamento, "id" | "criado_em" | "origem"> & { origem?: string };
 
-export async function inserir(l: NovoLancamento) {
-  await pronto();
-  const [r] = await sql`insert into lancamentos (data, tipo, descricao, area, fornecedor, quantidade, unidade, valor, pago_por, comprovante_url, obs, origem)
-    values (${l.data}, ${l.tipo}, ${l.descricao}, ${l.area}, ${l.fornecedor}, ${l.quantidade}, ${l.unidade}, ${l.valor},
-      ${l.pago_por}, ${l.comprovante_url}, ${l.obs}, ${l.origem ?? "site"}) returning *`;
-  return conv(r);
+// Quem fez a mudança: pela tela (Gastos ou Ajustes) ou pelo chat
+export type Por = "tela" | "chat";
+export type Historico = {
+  id: number;
+  quando: string;
+  acao: "criou" | "mudou" | "apagou" | "ajustes";
+  por: Por;
+  lancamento_id: number | null;
+  antes: Record<string, unknown> | null;
+  depois: Record<string, unknown> | null;
+  nota: string | null;
+};
+
+type Tx = postgres.TransactionSql | postgres.Sql;
+async function registrar(tx: Tx, h: Omit<Historico, "id" | "quando">) {
+  await tx`insert into historico (acao, por, lancamento_id, antes, depois, nota)
+    values (${h.acao}, ${h.por}, ${h.lancamento_id}, ${h.antes ? tx.json(h.antes as postgres.JSONValue) : null},
+      ${h.depois ? tx.json(h.depois as postgres.JSONValue) : null}, ${h.nota})`;
 }
 
-export async function atualizar(id: number, l: Partial<NovoLancamento>) {
+const semData = (l: Lancamento) => {
+  const { criado_em, ...resto } = l;
+  void criado_em;
+  return resto as unknown as Record<string, unknown>;
+};
+
+export async function inserir(l: NovoLancamento, por: Por = "tela") {
+  await pronto();
+  return sql.begin(async (tx) => {
+    const [r] = await tx`insert into lancamentos (data, tipo, descricao, area, fornecedor, quantidade, unidade, valor, pago_por, comprovante_url, obs, origem)
+      values (${l.data}, ${l.tipo}, ${l.descricao}, ${l.area}, ${l.fornecedor}, ${l.quantidade}, ${l.unidade}, ${l.valor},
+        ${l.pago_por}, ${l.comprovante_url}, ${l.obs}, ${l.origem ?? "site"}) returning *`;
+    const novo = conv(r);
+    await registrar(tx, { acao: "criou", por, lancamento_id: novo.id, antes: null, depois: semData(novo), nota: null });
+    return novo;
+  });
+}
+
+export async function atualizar(id: number, l: Partial<NovoLancamento>, por: Por = "tela") {
   await pronto();
   const campos = ["data", "tipo", "descricao", "area", "fornecedor", "quantidade", "unidade", "valor", "pago_por", "comprovante_url", "obs"] as const;
   const dados = Object.fromEntries(campos.filter((c) => c in l).map((c) => [c, l[c] ?? null]));
   if (!Object.keys(dados).length) return null;
-  const [r] = await sql`update lancamentos set ${sql(dados)} where id = ${id} returning *`;
-  return r ? conv(r) : null;
+  return sql.begin(async (tx) => {
+    const [velho] = await tx`select * from lancamentos where id = ${id} for update`;
+    if (!velho) return null;
+    const [r] = await tx`update lancamentos set ${tx(dados)} where id = ${id} returning *`;
+    const novo = conv(r);
+    await registrar(tx, { acao: "mudou", por, lancamento_id: id, antes: semData(conv(velho)), depois: semData(novo), nota: null });
+    return novo;
+  });
 }
 
-export async function apagar(id: number) {
+export async function apagar(id: number, por: Por = "tela") {
   await pronto();
-  await sql`delete from lancamentos where id = ${id}`;
+  await sql.begin(async (tx) => {
+    const [velho] = await tx`delete from lancamentos where id = ${id} returning *`;
+    if (velho) await registrar(tx, { acao: "apagou", por, lancamento_id: id, antes: semData(conv(velho)), depois: null, nota: null });
+  });
+}
+
+export async function listarHistorico(limite = 200): Promise<Historico[]> {
+  await pronto();
+  const rs = await sql`select * from historico order by quando desc, id desc limit ${limite}`;
+  return rs.map((r) => ({ ...(r as unknown as Historico), quando: r.quando instanceof Date ? r.quando.toISOString() : String(r.quando) }));
 }
 
 export async function lerConfig(): Promise<Config> {
@@ -123,8 +179,14 @@ export async function lerConfig(): Promise<Config> {
 }
 
 // Salva os ajustes. "renomear" troca o nome antigo pelo novo também nos gastos já lançados.
-export async function salvarConfig(cfg: Config, renomear: { campo: "area" | "tipo" | "pago_por"; de: string; para: string }[] = []) {
+export async function salvarConfig(
+  cfg: Config,
+  renomear: { campo: "area" | "tipo" | "pago_por"; de: string; para: string }[] = [],
+  por: Por = "tela",
+  nota: string | null = null,
+) {
   await pronto();
+  const antes = await lerConfig();
   await sql.begin(async (tx) => {
     for (const r of renomear) {
       if (!r.de || !r.para || r.de === r.para) continue;
@@ -132,6 +194,8 @@ export async function salvarConfig(cfg: Config, renomear: { campo: "area" | "tip
     }
     await tx`insert into config (chave, valor) values ('obra', ${tx.json(cfg)})
       on conflict (chave) do update set valor = excluded.valor, atualizado_em = now()`;
+    if (JSON.stringify(antes) !== JSON.stringify(cfg) || renomear.length)
+      await registrar(tx, { acao: "ajustes", por, lancamento_id: null, antes: antes as unknown as Record<string, unknown>, depois: cfg as unknown as Record<string, unknown>, nota });
   });
 }
 

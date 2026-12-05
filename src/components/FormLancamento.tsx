@@ -85,7 +85,7 @@ export default function FormLancamento({
         <input className={campo} value={l.obs ?? ""} onChange={(e) => set("obs", e.target.value)} />
       </label>
       <div className="col-span-2 flex gap-3">
-        <button disabled={salvando} className="flex-1 rounded-xl bg-blue-700 p-4 text-lg font-semibold text-white disabled:opacity-50">
+        <button disabled={salvando} className="flex-1 rounded-full bg-white p-4 text-lg font-semibold text-black disabled:opacity-50">
           {salvando ? "Salvando..." : textoSalvar}
         </button>
         {onCancelar && (

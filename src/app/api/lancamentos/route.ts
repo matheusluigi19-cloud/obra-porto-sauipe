@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   if (!p.success) return NextResponse.json({ erro: "Dados inválidos", detalhes: p.error.issues }, { status: 400 });
   const erro = foraDosAjustes(p.data, await lerConfig());
   if (erro) return NextResponse.json({ erro }, { status: 400 });
-  return NextResponse.json(await inserir(p.data));
+  return NextResponse.json(await inserir(p.data, p.data.origem === "chat" ? "chat" : "tela"));
 }
 
 export async function PATCH(req: Request) {

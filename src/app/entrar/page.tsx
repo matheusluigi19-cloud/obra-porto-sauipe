@@ -34,7 +34,7 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
           <input type="checkbox" name="lembrar" defaultChecked className="h-6 w-6" /> Lembrar neste aparelho
         </label>
         {erro && <p className="text-lg text-red-400">Senha errada. Tente de novo.</p>}
-        <button className="rounded-xl bg-blue-700 p-4 text-xl font-semibold text-white">Entrar</button>
+        <button className="rounded-full bg-white p-4 text-xl font-semibold text-black">Entrar</button>
       </form>
     </main>
   );

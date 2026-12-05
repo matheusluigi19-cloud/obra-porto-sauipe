@@ -1,9 +1,10 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Config, Lado } from "@/lib/obra";
 
 type Item = { nome: string; orig?: string };
-type Area = Item & { comum: boolean };
+type Area = Item & { comum: boolean; orcamento?: number | null };
 type Pessoa = Item & { lado: Lado };
 type Uso = { campo: string; nome: string; n: number };
 
@@ -12,7 +13,7 @@ const botao = "shrink-0 rounded-xl border border-stone-700 px-3 py-3 text-base";
 
 function Secao({ titulo, ajuda, children }: { titulo: string; ajuda?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-stone-700 bg-stone-900 p-5">
+    <section className="rounded-2xl border border-stone-800 bg-stone-900 p-5">
       <h2 className="text-xl font-bold">{titulo}</h2>
       {ajuda && <p className="mt-1 text-base text-stone-400">{ajuda}</p>}
       <div className="mt-4 flex flex-col gap-3">{children}</div>
@@ -58,7 +59,7 @@ export default function Ajustes() {
       ...pessoas.filter((p) => p.orig && p.orig !== p.nome.trim().toUpperCase()).map((p) => ({ campo: "pago_por", de: p.orig, para: p.nome.trim().toUpperCase() })),
     ];
     const cfg: Config = {
-      areas: areas.filter((a) => a.nome.trim()).map((a) => ({ nome: a.nome.trim(), comum: a.comum })),
+      areas: areas.filter((a) => a.nome.trim()).map((a) => ({ nome: a.nome.trim(), comum: a.comum, orcamento: a.orcamento ?? null })),
       tipos: tipos.map((t) => t.nome.trim()).filter(Boolean),
       unidades,
       pessoas: pessoas.filter((p) => p.nome.trim()).map((p) => ({ nome: p.nome.trim().toUpperCase(), lado: p.lado })),
@@ -68,7 +69,7 @@ export default function Ajustes() {
     const d = await r.json();
     setSalvando(false);
     if (!r.ok) return setMsg({ ok: false, texto: d.erro ?? "Não consegui salvar." });
-    setMsg({ ok: true, texto: "Ajustes salvos." });
+    setMsg({ ok: true, texto: `Ajustes salvos às ${new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Bahia", hour: "2-digit", minute: "2-digit" })}.` });
     carregar();
   }
 
@@ -76,15 +77,18 @@ export default function Ajustes() {
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-5 p-4 pb-8 md:p-8">
-      <h1 className="text-2xl font-bold">Ajustes</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Ajustes</h1>
+        <Link href="/historico" className="text-base underline">Histórico de alterações</Link>
+      </div>
 
-      <Secao titulo="Áreas" ajuda="Marque as que são divididas entre pai e tia. Renomear aqui também muda os gastos já lançados.">
+      <Secao titulo="Áreas" ajuda="Marque as que são divididas entre pai e tia. Renomear aqui também muda os gastos já lançados. O valor previsto é opcional: com ele, o painel mostra quanto já foi usado e avisa quando passar.">
         {areas.map((a, i) => (
           <div key={i} className="flex flex-col gap-2 border-b border-stone-800 pb-3">
             <div className="flex gap-2">
               <input className={campo} value={a.nome} onChange={(e) => setAreas(areas.map((x, j) => (j === i ? { ...x, nome: e.target.value } : x)))} />
               <button
-                className={`${botao} text-red-400 disabled:opacity-30`}
+                className={`${botao} text-[var(--atencao)] disabled:opacity-30`}
                 disabled={usado("area", a.orig) > 0}
                 title={usado("area", a.orig) ? "Tem gastos lançados, não dá para apagar" : "Apagar"}
                 onClick={() => setAreas(areas.filter((_, j) => j !== i))}
@@ -97,6 +101,19 @@ export default function Ajustes() {
               Dividida entre pai e tia
               <span className="ml-auto text-stone-400">{usado("area", a.orig)} gastos</span>
             </label>
+            <label className="flex items-center gap-3 text-base">
+              <span className="shrink-0">Previsto R$</span>
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                placeholder="sem previsão"
+                className="w-40 rounded-xl border border-stone-700 bg-stone-900 p-2 text-base tabular-nums"
+                value={a.orcamento ?? ""}
+                onChange={(e) => setAreas(areas.map((x, j) => (j === i ? { ...x, orcamento: e.target.value === "" ? null : Math.max(0, Number(e.target.value)) } : x)))}
+              />
+            </label>
           </div>
         ))}
         <button className={botao} onClick={() => setAreas([...areas, { nome: "", comum: false }])}>+ Nova área</button>
@@ -107,7 +124,7 @@ export default function Ajustes() {
           <div key={i} className="flex items-center gap-2">
             <input className={campo} value={t.nome} onChange={(e) => setTipos(tipos.map((x, j) => (j === i ? { ...x, nome: e.target.value } : x)))} />
             <span className="shrink-0 text-sm text-stone-400">{usado("tipo", t.orig)}</span>
-            <button className={`${botao} text-red-400 disabled:opacity-30`} disabled={usado("tipo", t.orig) > 0} onClick={() => setTipos(tipos.filter((_, j) => j !== i))}>
+            <button className={`${botao} text-[var(--atencao)] disabled:opacity-30`} disabled={usado("tipo", t.orig) > 0} onClick={() => setTipos(tipos.filter((_, j) => j !== i))}>
               Apagar
             </button>
           </div>
@@ -128,7 +145,7 @@ export default function Ajustes() {
               <option value="pai">Pai</option>
               <option value="tia">Tia</option>
             </select>
-            <button className={`${botao} text-red-400`} onClick={() => setPessoas(pessoas.filter((_, j) => j !== i))}>
+            <button className={`${botao} text-[var(--atencao)]`} onClick={() => setPessoas(pessoas.filter((_, j) => j !== i))}>
               Tirar
             </button>
           </div>
@@ -167,8 +184,8 @@ export default function Ajustes() {
         </div>
       </Secao>
 
-      {msg && <p className={`text-lg ${msg.ok ? "text-green-400" : "text-red-400"}`}>{msg.texto}</p>}
-      <button onClick={salvar} disabled={salvando} className="sticky bottom-20 rounded-xl bg-blue-700 p-4 text-xl font-semibold text-white disabled:opacity-50 md:bottom-4">
+      {msg && <p className={`text-lg ${msg.ok ? "" : "text-[var(--atencao)]"}`}>{msg.texto}</p>}
+      <button onClick={salvar} disabled={salvando} className="sticky bottom-20 rounded-full bg-white p-4 text-xl font-semibold text-black disabled:opacity-50 md:bottom-4">
         {salvando ? "Salvando..." : "Salvar ajustes"}
       </button>
     </main>

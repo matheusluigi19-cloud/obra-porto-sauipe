@@ -2,6 +2,14 @@
 
 :root {
   color-scheme: dark;
-  --serie: #338ced;
+  /* Regras de cor do Gerente: uma cor viva só nos dados; vermelho e amarelo só no que pede atenção */
+  --serie: #76a826; /* barras e números de andamento */
+  --atencao: #ff5c63; /* passou do previsto, deu errado */
+  --espera: #f0b043; /* falta informação, esperando alguém */
+  /* calendário: do dia com pouco gasto ao dia com muito (mesmo verde, do escuro ao claro) */
+  --cal-1: #26360f;
+  --cal-2: #3d5a17;
+  --cal-3: #5a821f;
+  --cal-4: #8fc22c;
 }
 html { font-size: 17px; background: #0c0a09; }
