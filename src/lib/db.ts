@@ -44,8 +44,31 @@ async function preparar() {
           ${(l.pago_por as string) ?? null}, ${(l.obs as string) ?? null}, ${"planilha linha " + l.linha_excel})`;
     }
   }
-  // Correções informadas pelo Matheus depois da primeira importação (só mexem se ainda estiver vazio)
-  await sql`update lancamentos set valor = 750 where origem = 'planilha linha 35' and valor is null`;
+  await migrar();
+}
+
+// Correções pedidas pelo Matheus depois que o site já estava no ar. Cada uma roda uma vez só.
+const MIGRACOES: { nome: string; rodar: (tx: postgres.TransactionSql) => Promise<unknown> }[] = [
+  { nome: "2026-12-05 valor uelber 27/11", rodar: (tx) => tx`update lancamentos set valor = 750 where origem = 'planilha linha 35' and valor is null` },
+  {
+    nome: "2026-12-05 rogerson vira matheus",
+    rodar: async (tx) => {
+      await tx`update lancamentos set pago_por = 'MATHEUS' where pago_por = 'ROGERSON'`;
+      await tx`update config set valor = jsonb_set(valor, '{pessoas}', coalesce((select jsonb_agg(p) from jsonb_array_elements(valor->'pessoas') p where p->>'nome' <> 'ROGERSON'), '[]'::jsonb)) where chave = 'obra' and valor ? 'pessoas'`;
+    },
+  },
+];
+
+async function migrar() {
+  await sql`create table if not exists migracoes (nome text primary key, feita_em timestamptz not null default now())`;
+  for (const m of MIGRACOES) {
+    await sql.begin(async (tx) => {
+      const [ja] = await tx`select 1 from migracoes where nome = ${m.nome} for update`;
+      if (ja) return;
+      await m.rodar(tx);
+      await tx`insert into migracoes (nome) values (${m.nome}) on conflict do nothing`;
+    });
+  }
 }
 
 export function pronto() {

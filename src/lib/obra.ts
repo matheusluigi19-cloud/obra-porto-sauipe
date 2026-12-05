@@ -22,7 +22,6 @@ export const CONFIG_PADRAO: Config = {
   pessoas: [
     { nome: "MATHEUS", lado: null },
     { nome: "LORENA", lado: null },
-    { nome: "ROGERSON", lado: null },
   ],
   rateio: { pai: 0.5, tia: 0.5 },
 };

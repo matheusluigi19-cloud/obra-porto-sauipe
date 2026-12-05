@@ -9,7 +9,7 @@ type Msg = { papel: "pessoa" | "agente"; texto: string; imagem?: string; foto?: 
 const CHAVE = "obra_chat_v1";
 const BOAS_VINDAS: Msg = {
   papel: "agente",
-  texto: "Olá! Me mande a foto da nota ou escreva o gasto. Exemplo: \"comprei 10 sacos de cimento na Contrupassos por 485 reais, para o quiosque, paguei eu (Rogerson)\". Também posso responder quanto já foi gasto.",
+  texto: "Olá! Me mande a foto da nota ou escreva o gasto. Exemplo: \"comprei 10 sacos de cimento na Contrupassos por 485 reais, para o quiosque, paguei eu (Matheus)\". Também posso responder quanto já foi gasto.",
 };
 
 // Reduz a foto para no máximo 1600px e JPEG, para subir rápido no celular

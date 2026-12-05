@@ -232,7 +232,7 @@
   "quantidade": 2,
   "unidade": "UNI",
   "valor": 144,
-  "pago_por": "ROGERSON",
+  "pago_por": "MATHEUS",
   "comprovante": null,
   "obs": null,
   "linha_excel": 24
@@ -246,7 +246,7 @@
   "quantidade": 1,
   "unidade": "DIAS",
   "valor": 300,
-  "pago_por": "ROGERSON",
+  "pago_por": "MATHEUS",
   "comprovante": null,
   "obs": null,
   "linha_excel": 25
@@ -260,7 +260,7 @@
   "quantidade": 1,
   "unidade": "DIAS",
   "valor": 100,
-  "pago_por": "ROGERSON",
+  "pago_por": "MATHEUS",
   "comprovante": null,
   "obs": null,
   "linha_excel": 26
@@ -274,7 +274,7 @@
   "quantidade": 1,
   "unidade": "DIAS",
   "valor": 100,
-  "pago_por": "ROGERSON",
+  "pago_por": "MATHEUS",
   "comprovante": null,
   "obs": null,
   "linha_excel": 27
@@ -288,7 +288,7 @@
   "quantidade": 1,
   "unidade": "DIAS",
   "valor": 100,
-  "pago_por": "ROGERSON",
+  "pago_por": "MATHEUS",
   "comprovante": null,
   "obs": null,
   "linha_excel": 28
@@ -302,7 +302,7 @@
   "quantidade": 1,
   "unidade": "DIAS",
   "valor": 300,
-  "pago_por": "ROGERSON",
+  "pago_por": "MATHEUS",
   "comprovante": null,
   "obs": null,
   "linha_excel": 29
@@ -316,7 +316,7 @@
   "quantidade": 1,
   "unidade": "DIAS",
   "valor": 250,
-  "pago_por": "ROGERSON",
+  "pago_por": "MATHEUS",
   "comprovante": null,
   "obs": null,
   "linha_excel": 30
@@ -330,7 +330,7 @@
   "quantidade": 1,
   "unidade": "DIAS",
   "valor": 100,
-  "pago_por": "ROGERSON",
+  "pago_por": "MATHEUS",
   "comprovante": null,
   "obs": null,
   "linha_excel": 31
@@ -344,7 +344,7 @@
   "quantidade": 1,
   "unidade": "DIAS",
   "valor": 650,
-  "pago_por": "ROGERSON",
+  "pago_por": "MATHEUS",
   "comprovante": null,
   "obs": null,
   "linha_excel": 32
@@ -358,7 +358,7 @@
   "quantidade": 1,
   "unidade": "DIAS",
   "valor": 100,
-  "pago_por": "ROGERSON",
+  "pago_por": "MATHEUS",
   "comprovante": null,
   "obs": null,
   "linha_excel": 33
@@ -400,7 +400,7 @@
   "quantidade": 1,
   "unidade": "UNI",
   "valor": 362.5,
-  "pago_por": "ROGERSON",
+  "pago_por": "MATHEUS",
   "comprovante": null,
   "obs": null,
   "linha_excel": 36
@@ -414,7 +414,7 @@
   "quantidade": 10,
   "unidade": "UNI",
   "valor": 220,
-  "pago_por": "ROGERSON",
+  "pago_por": "MATHEUS",
   "comprovante": null,
   "obs": null,
   "linha_excel": 37
@@ -428,7 +428,7 @@
   "quantidade": 10,
   "unidade": "UNI",
   "valor": 22,
-  "pago_por": "ROGERSON",
+  "pago_por": "MATHEUS",
   "comprovante": null,
   "obs": null,
   "linha_excel": 38
@@ -442,7 +442,7 @@
   "quantidade": 1,
   "unidade": "UNI",
   "valor": 75,
-  "pago_por": "ROGERSON",
+  "pago_por": "MATHEUS",
   "comprovante": null,
   "obs": null,
   "linha_excel": 39
@@ -456,7 +456,7 @@
   "quantidade": 1,
   "unidade": "UNI",
   "valor": 55,
-  "pago_por": "ROGERSON",
+  "pago_por": "MATHEUS",
   "comprovante": null,
   "obs": null,
   "linha_excel": 40
@@ -470,7 +470,7 @@
   "quantidade": 15,
   "unidade": "UNI",
   "valor": 727.5,
-  "pago_por": "ROGERSON",
+  "pago_por": "MATHEUS",
   "comprovante": null,
   "obs": null,
   "linha_excel": 41
@@ -484,7 +484,7 @@
   "quantidade": 4,
   "unidade": "UNI",
   "valor": 36,
-  "pago_por": "ROGERSON",
+  "pago_por": "MATHEUS",
   "comprovante": null,
   "obs": null,
   "linha_excel": 42
@@ -498,7 +498,7 @@
   "quantidade": 16,
   "unidade": "UNI",
   "valor": 272,
-  "pago_por": "ROGERSON",
+  "pago_por": "MATHEUS",
   "comprovante": null,
   "obs": null,
   "linha_excel": 43
