@@ -2,14 +2,16 @@
 import { useEffect, useRef, useState } from "react";
 import { CONFIG_PADRAO, brl, dataBR, type Config } from "@/lib/obra";
 import FormLancamento, { type Rascunho } from "@/components/FormLancamento";
+import type { Mudanca } from "@/lib/ajustes";
 
 type Proposta = Rascunho & { estado?: "pendente" | "gravado" | "descartado" | "editando" };
-type Msg = { papel: "pessoa" | "agente"; texto: string; imagem?: string; foto?: string; propostas?: Proposta[] };
+type Ajuste = Mudanca & { estado: "pendente" | "feito" | "descartado"; erro?: string };
+type Msg = { papel: "pessoa" | "agente"; texto: string; imagem?: string; foto?: string; propostas?: Proposta[]; ajustes?: Ajuste[] };
 
 const CHAVE = "obra_chat_v1";
 const BOAS_VINDAS: Msg = {
   papel: "agente",
-  texto: "Olá! Me mande a foto da nota ou escreva o gasto. Exemplo: \"comprei 10 sacos de cimento na Contrupassos por 485 reais, para o quiosque, paguei eu (Matheus)\". Também posso responder quanto já foi gasto.",
+  texto: "Olá! Me mande a foto da nota ou escreva o gasto. Exemplo: \"comprei 10 sacos de cimento na Contrupassos por 485 reais, para o quiosque, paguei eu (Matheus)\". Também posso responder quanto já foi gasto e mudar os Ajustes, como criar uma área nova.",
 };
 
 // Reduz a foto para no máximo 1600px e JPEG, para subir rápido no celular
@@ -61,7 +63,10 @@ export default function Chat() {
         body: JSON.stringify({
           mensagens: lista.filter((m) => m !== BOAS_VINDAS).map((m) => ({
             papel: m.papel,
-            texto: m.texto + (m.propostas?.length ? `\n[propus: ${m.propostas.map((p) => `${p.descricao} ${brl(p.valor)} (${p.estado ?? "pendente"})`).join("; ")}]` : ""),
+            texto:
+              m.texto +
+              (m.propostas?.length ? `\n[propus: ${m.propostas.map((p) => `${p.descricao} ${brl(p.valor)} (${p.estado ?? "pendente"})`).join("; ")}]` : "") +
+              (m.ajustes?.length ? `\n[propus ajustes: ${m.ajustes.map((a) => `${a.resumo} (${a.estado}${a.erro ? ": " + a.erro : ""})`).join("; ")}]` : ""),
             imagem: m.imagem,
           })),
         }),
@@ -69,7 +74,7 @@ export default function Chat() {
       const d = await r.json();
       setMsgs((x) => [
         ...x.map((m) => (m === nova && d.imagemUrl ? { ...m, imagem: undefined, foto: d.imagemUrl } : m === nova ? { ...m, imagem: undefined } : m)),
-        { papel: "agente", texto: d.resposta ?? d.erro ?? "Erro.", propostas: (d.lancamentos ?? []).map((p: Proposta) => ({ ...p, estado: "pendente" })) },
+        { papel: "agente", texto: d.resposta ?? d.erro ?? "Erro.", propostas: (d.lancamentos ?? []).map((p: Proposta) => ({ ...p, estado: "pendente" })), ajustes: (d.ajustes ?? []).map((a: Mudanca) => ({ ...a, estado: "pendente" })) },
       ]);
     } catch {
       setMsgs((x) => [...x, { papel: "agente", texto: "Sem conexão. Tente de novo." }]);
@@ -92,6 +97,22 @@ export default function Chat() {
     });
     if (r.ok) mudar(iMsg, iProp, { ...p, estado: "gravado" });
     else alert((await r.json().catch(() => ({}))).erro ?? "Não consegui gravar. Toque em Corrigir e confira os campos.");
+  }
+
+  function mudarAjuste(iMsg: number, iA: number, a: Partial<Ajuste>) {
+    setMsgs((x) => x.map((m, i) => (i !== iMsg ? m : { ...m, ajustes: m.ajustes!.map((q, j) => (j === iA ? { ...q, ...a } : q)) })));
+  }
+
+  async function aplicarAjuste(iMsg: number, iA: number, a: Ajuste) {
+    const { estado, erro, ...mudanca } = a;
+    void estado; void erro;
+    const r = await fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(mudanca) });
+    if (r.ok) {
+      mudarAjuste(iMsg, iA, { estado: "feito", erro: undefined });
+      fetch("/api/config").then((r) => r.json()).then((d) => setCfg(d.cfg));
+    } else {
+      mudarAjuste(iMsg, iA, { erro: (await r.json().catch(() => ({}))).erro ?? "Não deu certo." });
+    }
   }
 
   return (
@@ -127,6 +148,21 @@ export default function Chat() {
                   {p.estado === "descartado" && <p className="mt-2 text-stone-400">Descartado.</p>}
                 </>
               )}
+            </div>
+          ))}
+          {m.ajustes?.map((a, j) => (
+            <div key={`a${j}`} className="w-full rounded-2xl border-2 border-amber-700 bg-amber-950 p-4 text-base">
+              <p className="text-sm uppercase tracking-wide text-amber-400">Mudança nos Ajustes</p>
+              <p className="mt-1 text-lg font-bold">{a.resumo}</p>
+              {a.erro && <p className="mt-2 text-red-400">{a.erro}</p>}
+              {a.estado === "pendente" && (
+                <div className="mt-3 flex gap-2">
+                  <button onClick={() => aplicarAjuste(i, j, a)} className="flex-1 rounded-xl bg-green-700 p-3 text-lg font-semibold text-white">Confirmar</button>
+                  <button onClick={() => mudarAjuste(i, j, { estado: "descartado" })} className="rounded-xl border border-stone-700 bg-stone-900 p-3 text-lg">Descartar</button>
+                </div>
+              )}
+              {a.estado === "feito" && <p className="mt-2 font-semibold text-green-400">Feito.</p>}
+              {a.estado === "descartado" && <p className="mt-2 text-stone-400">Descartado.</p>}
             </div>
           ))}
         </div>

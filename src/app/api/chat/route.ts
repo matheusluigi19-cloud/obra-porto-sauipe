@@ -5,6 +5,7 @@ import { z } from "zod";
 import { NextResponse } from "next/server";
 import { listar, lerConfig } from "@/lib/db";
 import { brl, dataBR, resumo, type Config } from "@/lib/obra";
+import { MudancaSchema } from "@/lib/ajustes";
 
 export const maxDuration = 60;
 
@@ -27,6 +28,7 @@ function esquema(cfg: Config) {
   return z.object({
     resposta: z.string().describe("o que dizer para a pessoa, em português simples e curto"),
     lancamentos: z.array(Proposta).describe("gastos prontos para a pessoa confirmar; vazio se ainda falta informação ou se foi só uma pergunta"),
+    ajustes: z.array(MudancaSchema).describe("mudanças nos Ajustes pedidas pela pessoa, para ela confirmar; vazio se não pediu"),
   });
 }
 
@@ -67,7 +69,9 @@ Regras:
 - Unidades usuais: ${cfg.unidades.join(", ")}. Descrição e fornecedor em MAIÚSCULAS, como na planilha.
 - Pessoas que costumam pagar: ${cfg.pessoas.map((p) => p.nome).join(", ")}. Escreva o nome em maiúsculas.
 - Quando montar lançamentos, a resposta deve resumir o que vai ser gravado e pedir para a pessoa tocar em Confirmar. Você não grava nada sozinho.
-- Para corrigir ou apagar um gasto antigo, oriente a pessoa a ir na aba Gastos e tocar no gasto.`;
+- Para corrigir ou apagar um gasto antigo, oriente a pessoa a ir na aba Gastos e tocar no gasto.
+- A pessoa também pode pedir mudanças nos Ajustes: criar, renomear ou apagar área; dizer se uma área entra ou não na divisão pai/tia; criar, renomear ou apagar tipo; criar ou tirar unidade; cadastrar, renomear ou tirar quem paga; dizer de qual lado (pai ou tia) é cada pessoa; mudar o percentual da divisão. Nesses casos monte cada mudança em "ajustes", com um resumo curto, e peça para tocar em Confirmar. Você não aplica nada sozinho. Use os nomes exatamente como estão nos ajustes atuais. Área ou tipo com gastos lançados não pode ser apagado, só renomeado; avise isso em vez de propor.
+- Ajustes atuais: áreas ${cfg.areas.map((a) => `${a.nome} (${a.comum ? "dividida" : "não dividida"})`).join("; ")}. Pagadores: ${cfg.pessoas.map((p) => `${p.nome} (${p.lado ?? "lado não definido"})`).join("; ") || "nenhum"}.`;
 
 export async function POST(req: Request) {
   if (!process.env.ANTHROPIC_API_KEY) {
@@ -110,12 +114,13 @@ export async function POST(req: Request) {
       messages,
     });
     if (resp.stop_reason === "refusal" || !resp.parsed_output) {
-      return NextResponse.json({ resposta: "Não consegui entender essa mensagem. Pode tentar de novo, escrevendo o gasto?", lancamentos: [], imagemUrl });
+      return NextResponse.json({ resposta: "Não consegui entender essa mensagem. Pode tentar de novo, escrevendo o gasto?", lancamentos: [], ajustes: [], imagemUrl });
     }
     const out = resp.parsed_output;
     return NextResponse.json({
       resposta: out.resposta,
       lancamentos: out.lancamentos.map((l) => ({ ...l, comprovante_url: imagemUrl })),
+      ajustes: out.ajustes,
       imagemUrl,
     });
   } catch (e) {
