@@ -25,7 +25,7 @@ export function foraDosAjustes(l: { area?: string; tipo?: string }, cfg: Config)
 
 const nome = z.string().trim().min(1).max(60);
 export const ConfigSchema = z.object({
-  areas: z.array(z.object({ nome, comum: z.boolean() })).min(1),
+  areas: z.array(z.object({ nome, comum: z.boolean(), orcamento: z.number().min(0).nullable().optional().transform((v) => (v ? v : null)) })).min(1),
   tipos: z.array(nome).min(1),
   unidades: z.array(nome.transform((s) => s.toUpperCase())),
   pessoas: z.array(z.object({ nome: nome.transform((s) => s.toUpperCase()), lado: z.enum(["pai", "tia"]).nullable() })),

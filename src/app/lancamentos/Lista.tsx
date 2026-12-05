@@ -10,12 +10,16 @@ const vazio = (cfg: Config): Rascunho => ({ data: hoje(), tipo: cfg.tipos[0] ?? 
 export default function Lista({ podeEditar }: { podeEditar: boolean }) {
   const sp = useSearchParams();
   const [ls, setLs] = useState<Lancamento[] | null>(null);
-  const [area, setArea] = useState("");
-  const [pessoa, setPessoa] = useState("");
+  const [area, setArea] = useState(sp.get("area") ?? "");
+  const [tipo, setTipo] = useState(sp.get("tipo") ?? "");
+  const [pessoa, setPessoa] = useState(sp.get("pessoa") ?? "");
+  const [semFoto, setSemFoto] = useState(sp.get("semfoto") === "1");
   const [busca, setBusca] = useState("");
   const [pendentes, setPendentes] = useState(sp.get("pendentes") === "1");
   const [editando, setEditando] = useState<Rascunho | null>(null);
   const [erro, setErro] = useState("");
+  const [feito, setFeito] = useState("");
+  const agora = () => new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Bahia", hour: "2-digit", minute: "2-digit" });
 
   const [cfg, setCfg] = useState<Config>(CONFIG_PADRAO);
   const carregar = () => fetch("/api/lancamentos").then((r) => r.json()).then(setLs);
@@ -28,6 +32,8 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
   const filtrados = (ls ?? []).filter(
     (l) =>
       (!area || l.area === area) &&
+      (!tipo || l.tipo === tipo) &&
+      (!semFoto || !l.comprovante_url) &&
       (!pessoa || l.pago_por === pessoa) &&
       (!pendentes || l.valor == null || (podeEditar && !l.pago_por)) &&
       (!busca || `${l.descricao} ${l.fornecedor ?? ""}`.toLowerCase().includes(busca.toLowerCase())),
@@ -44,23 +50,25 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
     });
     if (!r.ok) return setErro((await r.json().catch(() => ({}))).erro ?? "Não consegui salvar. Confira os campos.");
     setEditando(null);
+    setFeito(`${id ? "Gasto mudado" : "Gasto novo salvo"} às ${agora()}: ${l.descricao.toUpperCase()}, ${brl(l.valor)}.`);
     carregar();
   }
 
   async function excluir(id: number) {
     if (!window.confirm("Apagar este gasto?")) return;
     await fetch(`/api/lancamentos?id=${id}`, { method: "DELETE" });
+    setFeito(`Gasto apagado às ${agora()}: ${editando?.descricao ?? ""}.`);
     setEditando(null);
     carregar();
   }
 
-  const sel = "rounded-xl border border-stone-700 bg-stone-900 p-3 text-base";
+  const sel = "rounded-xl border border-stone-800 bg-stone-900 p-3 text-base";
 
   if (editando)
     return (
       <main className="mx-auto max-w-xl p-4 md:p-8">
         <h1 className="mb-4 text-2xl font-bold">{editando.id ? "Editar gasto" : "Novo gasto"}</h1>
-        {erro && <p className="mb-3 text-lg text-red-400">{erro}</p>}
+        {erro && <p className="mb-3 text-lg text-[var(--atencao)]">{erro}</p>}
         <FormLancamento cfg={cfg} inicial={editando} onSalvar={salvar} onCancelar={() => setEditando(null)} />
         {editando.comprovante_url && (
           <a href={editando.comprovante_url} target="_blank" className="mt-4 block">
@@ -69,7 +77,7 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
           </a>
         )}
         {editando.id && (
-          <button onClick={() => excluir(editando.id!)} className="mt-6 w-full rounded-xl border border-red-800 p-4 text-lg text-red-400">
+          <button onClick={() => excluir(editando.id!)} className="mt-6 w-full rounded-xl border border-stone-700 p-4 text-lg text-[var(--atencao)]">
             Apagar este gasto
           </button>
         )}
@@ -80,7 +88,7 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
     <main className="mx-auto flex max-w-5xl flex-col gap-4 p-4 pb-8 md:p-8">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Gastos</h1>
-        {podeEditar && <button onClick={() => setEditando(vazio(cfg))} className="rounded-xl bg-blue-700 px-4 py-3 text-base font-semibold text-white">
+        {podeEditar && <button onClick={() => setEditando(vazio(cfg))} className="rounded-full bg-white px-5 py-3 text-base font-semibold text-black">
           + Novo gasto
         </button>}
       </div>
@@ -89,6 +97,10 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
         <select value={area} onChange={(e) => setArea(e.target.value)} className={sel}>
           <option value="">Todas as áreas</option>
           {cfg.areas.map((a) => <option key={a.nome}>{a.nome}</option>)}
+        </select>
+        <select value={tipo} onChange={(e) => setTipo(e.target.value)} className={sel}>
+          <option value="">Todos os tipos</option>
+          {cfg.tipos.map((t) => <option key={t}>{t}</option>)}
         </select>
         {podeEditar && (
           <select value={pessoa} onChange={(e) => setPessoa(e.target.value)} className={sel}>
@@ -99,7 +111,16 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
         <label className={`${sel} flex items-center gap-2`}>
           <input type="checkbox" checked={pendentes} onChange={(e) => setPendentes(e.target.checked)} /> Só com falta de informação
         </label>
+        <label className={`${sel} flex items-center gap-2`}>
+          <input type="checkbox" checked={semFoto} onChange={(e) => setSemFoto(e.target.checked)} /> Só sem foto
+        </label>
       </div>
+      {feito && (
+        <p className="flex items-center justify-between gap-3 rounded-2xl bg-stone-800 p-4 text-base">
+          {feito}
+          <button onClick={() => setFeito("")} aria-label="Fechar" className="text-xl text-stone-400">×</button>
+        </p>
+      )}
       {!ls ? (
         <p className="text-lg">Carregando...</p>
       ) : (
@@ -107,7 +128,7 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
           <p className="text-lg">
             {filtrados.length} gastos · <b>{brl(soma)}</b>
           </p>
-          <ul className="divide-y divide-stone-800 rounded-2xl border border-stone-700 bg-stone-900">
+          <ul className="divide-y divide-stone-800 rounded-2xl border border-stone-800 bg-stone-900">
             {filtrados.map((l) => (
               <li key={l.id}>
                 <button onClick={() => (podeEditar ? setEditando(l) : l.comprovante_url && window.open(l.comprovante_url))} className="flex w-full justify-between gap-3 p-4 text-left text-base">
@@ -121,7 +142,7 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
                       {l.comprovante_url && " · tem foto"}
                     </span>
                   </span>
-                  <span className={`shrink-0 font-semibold tabular-nums ${l.valor == null ? "text-amber-400" : ""}`}>{brl(l.valor)}</span>
+                  <span className={`shrink-0 font-semibold tabular-nums ${l.valor == null ? "text-[var(--espera)]" : ""}`}>{brl(l.valor)}</span>
                 </button>
               </li>
             ))}

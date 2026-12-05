@@ -2,8 +2,9 @@
 
 Site para acompanhar os gastos da obra dos bangalôs. Tem três telas:
 
-- **Painel**: total gasto, por tipo, por área, quem pagou, divisão 50/50 das áreas comuns entre pai e tia, kitnets e gastos com informação faltando.
+- **Painel**: total gasto, lista "Esperando você" (pendências com um botão cada e um X para dispensar neste aparelho), por tipo, por área (com barra do previsto quando há orçamento), quem pagou, divisão das áreas comuns entre pai e tia, calendário do gasto por dia e por mês, e um quadrado por kitnet. Tocar num tipo, área ou pessoa abre a lista já filtrada.
 - **Gastos**: lista completa com busca e filtros. O administrador toca num gasto para corrigir ou apagar.
+- **Histórico** (só administrador, link no rodapé do painel e em Ajustes): tudo o que foi lançado, mudado ou apagado, pelo site ou pelo chat, com o valor de antes e o de depois. Começou a contar em 05/12/2026.
 - **Registrar** (só administrador): chat com a IA. Manda texto ou foto da nota, a IA monta o lançamento e só grava quando a pessoa toca em Confirmar.
 
 Os 36 lançamentos da planilha `Controle Obra Porto de Sauipe.xlsx` (até 02/12/2026) estão em `data/seed.json` e entram sozinhos no banco na primeira vez que o site abre.
@@ -33,7 +34,7 @@ As fotos das notas ficam no Vercel Blob com link público, porém com endereço 
 
 ## Mudar regras
 
-Áreas, tipos, percentual do rateio e de qual lado é cada pagador ficam em `src/lib/obra.ts`.
+Áreas (com valor previsto opcional), tipos, percentual do rateio e de qual lado é cada pagador ficam na tela Ajustes; os valores iniciais estão em `src/lib/obra.ts`. As cores seguem as regras do app Gerente: uma cor viva só nos dados (`--serie`), vermelho e amarelo só no que pede atenção (`src/app/globals.css`).
 
 ## Rodar no computador
 

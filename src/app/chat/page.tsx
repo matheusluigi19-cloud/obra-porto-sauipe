@@ -4,8 +4,9 @@ import { CONFIG_PADRAO, brl, dataBR, type Config } from "@/lib/obra";
 import FormLancamento, { type Rascunho } from "@/components/FormLancamento";
 import type { Mudanca } from "@/lib/ajustes";
 
-type Proposta = Rascunho & { estado?: "pendente" | "gravado" | "descartado" | "editando" };
-type Ajuste = Mudanca & { estado: "pendente" | "feito" | "descartado"; erro?: string };
+type Proposta = Rascunho & { estado?: "pendente" | "gravado" | "descartado" | "editando"; hora?: string };
+type Ajuste = Mudanca & { estado: "pendente" | "feito" | "descartado"; erro?: string; hora?: string };
+const agora = () => new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Bahia", hour: "2-digit", minute: "2-digit" });
 type Msg = { papel: "pessoa" | "agente"; texto: string; imagem?: string; foto?: string; propostas?: Proposta[]; ajustes?: Ajuste[] };
 
 const CHAVE = "obra_chat_v1";
@@ -95,7 +96,7 @@ export default function Chat() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ ...dados, origem: "chat" }),
     });
-    if (r.ok) mudar(iMsg, iProp, { ...p, estado: "gravado" });
+    if (r.ok) mudar(iMsg, iProp, { ...p, estado: "gravado", hora: agora() });
     else alert((await r.json().catch(() => ({}))).erro ?? "Não consegui gravar. Toque em Corrigir e confira os campos.");
   }
 
@@ -108,7 +109,7 @@ export default function Chat() {
     void estado; void erro;
     const r = await fetch("/api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(mudanca) });
     if (r.ok) {
-      mudarAjuste(iMsg, iA, { estado: "feito", erro: undefined });
+      mudarAjuste(iMsg, iA, { estado: "feito", erro: undefined, hora: agora() });
       fetch("/api/config").then((r) => r.json()).then((d) => setCfg(d.cfg));
     } else {
       mudarAjuste(iMsg, iA, { erro: (await r.json().catch(() => ({}))).erro ?? "Não deu certo." });
@@ -119,13 +120,13 @@ export default function Chat() {
     <main className="mx-auto flex max-w-2xl flex-col gap-3 p-4 pb-40">
       {msgs.map((m, i) => (
         <div key={i} className={`flex flex-col gap-2 ${m.papel === "pessoa" ? "items-end" : "items-start"}`}>
-          <div className={`max-w-[90%] whitespace-pre-wrap rounded-2xl p-4 text-lg ${m.papel === "pessoa" ? "bg-blue-700 text-white" : "border border-stone-700 bg-stone-900"}`}>
+          <div className={`max-w-[90%] whitespace-pre-wrap rounded-2xl p-4 text-lg ${m.papel === "pessoa" ? "bg-stone-700 text-white" : "border border-stone-800 bg-stone-900"}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {m.foto && <img src={m.foto} alt="Foto enviada" className="mb-2 max-h-64 rounded-xl" />}
             {m.texto}
           </div>
           {m.propostas?.map((p, j) => (
-            <div key={j} className="w-full rounded-2xl border-2 border-blue-800 bg-blue-950 p-4 text-base">
+            <div key={j} className="w-full rounded-2xl border border-stone-700 bg-stone-900 p-4 text-base">
               {p.estado === "editando" ? (
                 <FormLancamento cfg={cfg} inicial={p} textoSalvar="Confirmar e gravar" onSalvar={(l) => gravar(i, j, l)} onCancelar={() => mudar(i, j, { estado: "pendente" })} />
               ) : (
@@ -139,29 +140,29 @@ export default function Chat() {
                   </p>
                   {p.estado === "pendente" && (
                     <div className="mt-3 flex gap-2">
-                      <button onClick={() => gravar(i, j, p)} className="flex-1 rounded-xl bg-green-700 p-3 text-lg font-semibold text-white">Confirmar</button>
+                      <button onClick={() => gravar(i, j, p)} className="flex-1 rounded-full bg-white p-3 text-lg font-semibold text-black">Confirmar</button>
                       <button onClick={() => mudar(i, j, { estado: "editando" })} className="rounded-xl border border-stone-700 bg-stone-900 p-3 text-lg">Corrigir</button>
                       <button onClick={() => mudar(i, j, { estado: "descartado" })} className="rounded-xl border border-stone-700 bg-stone-900 p-3 text-lg">Descartar</button>
                     </div>
                   )}
-                  {p.estado === "gravado" && <p className="mt-2 font-semibold text-green-400">Gravado.</p>}
+                  {p.estado === "gravado" && <p className="mt-2 font-semibold">Gravado às {p.hora}: {p.descricao}, {brl(p.valor)}.</p>}
                   {p.estado === "descartado" && <p className="mt-2 text-stone-400">Descartado.</p>}
                 </>
               )}
             </div>
           ))}
           {m.ajustes?.map((a, j) => (
-            <div key={`a${j}`} className="w-full rounded-2xl border-2 border-amber-700 bg-amber-950 p-4 text-base">
-              <p className="text-sm uppercase tracking-wide text-amber-400">Mudança nos Ajustes</p>
+            <div key={`a${j}`} className="w-full rounded-2xl border border-stone-700 bg-stone-900 p-4 text-base">
+              <p className="text-base font-semibold text-[var(--espera)]">Mudança nos Ajustes</p>
               <p className="mt-1 text-lg font-bold">{a.resumo}</p>
-              {a.erro && <p className="mt-2 text-red-400">{a.erro}</p>}
+              {a.erro && <p className="mt-2 text-[var(--atencao)]">{a.erro}</p>}
               {a.estado === "pendente" && (
                 <div className="mt-3 flex gap-2">
-                  <button onClick={() => aplicarAjuste(i, j, a)} className="flex-1 rounded-xl bg-green-700 p-3 text-lg font-semibold text-white">Confirmar</button>
+                  <button onClick={() => aplicarAjuste(i, j, a)} className="flex-1 rounded-full bg-white p-3 text-lg font-semibold text-black">Confirmar</button>
                   <button onClick={() => mudarAjuste(i, j, { estado: "descartado" })} className="rounded-xl border border-stone-700 bg-stone-900 p-3 text-lg">Descartar</button>
                 </div>
               )}
-              {a.estado === "feito" && <p className="mt-2 font-semibold text-green-400">Feito.</p>}
+              {a.estado === "feito" && <p className="mt-2 font-semibold">Feito às {a.hora}.</p>}
               {a.estado === "descartado" && <p className="mt-2 text-stone-400">Descartado.</p>}
             </div>
           ))}
@@ -176,14 +177,14 @@ export default function Chat() {
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`data:image/jpeg;base64,${foto}`} alt="" className="h-16 rounded-lg" />
-              <button onClick={() => setFoto(null)} className="text-base text-red-400 underline">Tirar foto</button>
+              <button onClick={() => setFoto(null)} className="text-base text-[var(--atencao)] underline">Tirar foto</button>
             </div>
           )}
           <div className="flex gap-2">
             <input ref={inputFoto} type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setFoto(await prepararFoto(f)); e.target.value = ""; }} />
             <button onClick={() => inputFoto.current?.click()} className="rounded-xl border border-stone-700 px-4 text-base font-semibold" aria-label="Mandar foto">Foto</button>
             <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={1} placeholder="Escreva aqui" className="min-w-0 flex-1 resize-none rounded-xl border border-stone-700 p-3 text-lg" />
-            <button onClick={enviar} disabled={enviando} className="rounded-xl bg-blue-700 px-5 text-lg font-semibold text-white disabled:opacity-50">Enviar</button>
+            <button onClick={enviar} disabled={enviando} className="rounded-full bg-white px-5 text-lg font-semibold text-black disabled:opacity-50">Enviar</button>
           </div>
         </div>
       </div>
