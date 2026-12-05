@@ -1,0 +1,87 @@
+import postgres from "postgres";
+import seed from "../../data/seed.json";
+import type { Lancamento } from "./obra";
+
+const g = globalThis as unknown as { _sql?: postgres.Sql; _pronto?: Promise<void> };
+
+export const sql =
+  g._sql ??
+  (g._sql = postgres(process.env.DATABASE_URL ?? process.env.POSTGRES_URL ?? "", {
+    ssl: process.env.DATABASE_URL?.includes("localhost") || process.env.DATABASE_URL?.includes("/tmp") ? false : "require",
+    max: 3,
+    prepare: false,
+  }));
+
+async function preparar() {
+  await sql`
+    create table if not exists lancamentos (
+      id serial primary key,
+      data date not null,
+      tipo text not null,
+      descricao text not null,
+      area text not null,
+      fornecedor text,
+      quantidade numeric,
+      unidade text,
+      valor numeric,
+      pago_por text,
+      comprovante_url text,
+      obs text,
+      origem text not null default 'site',
+      criado_em timestamptz not null default now()
+    )`;
+  const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from lancamentos`;
+  if (n === 0) {
+    for (const l of seed as Record<string, unknown>[]) {
+      await sql`insert into lancamentos (data, tipo, descricao, area, fornecedor, quantidade, unidade, valor, pago_por, obs, origem)
+        values (${l.data as string}, ${l.tipo as string}, ${l.descricao as string}, ${l.area as string}, ${(l.fornecedor as string) ?? null},
+          ${(l.quantidade as number) ?? null}, ${(l.unidade as string) ?? null}, ${(l.valor as number) ?? null},
+          ${(l.pago_por as string) ?? null}, ${(l.obs as string) ?? null}, ${"planilha linha " + l.linha_excel})`;
+    }
+  }
+}
+
+export function pronto() {
+  return (g._pronto ??= preparar().catch((e) => {
+    g._pronto = undefined;
+    throw e;
+  }));
+}
+
+const conv = (r: Record<string, unknown>): Lancamento => ({
+  ...(r as unknown as Lancamento),
+  data: r.data instanceof Date ? r.data.toISOString().slice(0, 10) : String(r.data),
+  quantidade: r.quantidade == null ? null : Number(r.quantidade),
+  valor: r.valor == null ? null : Number(r.valor),
+  criado_em: String(r.criado_em),
+});
+
+export async function listar(): Promise<Lancamento[]> {
+  await pronto();
+  const rs = await sql`select * from lancamentos order by data desc, id desc`;
+  return rs.map(conv);
+}
+
+export type NovoLancamento = Omit<Lancamento, "id" | "criado_em" | "origem"> & { origem?: string };
+
+export async function inserir(l: NovoLancamento) {
+  await pronto();
+  const [r] = await sql`insert into lancamentos (data, tipo, descricao, area, fornecedor, quantidade, unidade, valor, pago_por, comprovante_url, obs, origem)
+    values (${l.data}, ${l.tipo}, ${l.descricao}, ${l.area}, ${l.fornecedor}, ${l.quantidade}, ${l.unidade}, ${l.valor},
+      ${l.pago_por}, ${l.comprovante_url}, ${l.obs}, ${l.origem ?? "site"}) returning *`;
+  return conv(r);
+}
+
+export async function atualizar(id: number, l: Partial<NovoLancamento>) {
+  await pronto();
+  const campos = ["data", "tipo", "descricao", "area", "fornecedor", "quantidade", "unidade", "valor", "pago_por", "comprovante_url", "obs"] as const;
+  const dados = Object.fromEntries(campos.filter((c) => c in l).map((c) => [c, l[c] ?? null]));
+  if (!Object.keys(dados).length) return null;
+  const [r] = await sql`update lancamentos set ${sql(dados)} where id = ${id} returning *`;
+  return r ? conv(r) : null;
+}
+
+export async function apagar(id: number) {
+  await pronto();
+  await sql`delete from lancamentos where id = ${id}`;
+}
