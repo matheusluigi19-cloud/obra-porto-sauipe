@@ -2,12 +2,16 @@ import postgres from "postgres";
 import seed from "../../data/seed.json";
 import type { Lancamento } from "./obra";
 
+const URL_BANCO =
+  process.env.DATABASE_URL ?? process.env.POSTGRES_URL ?? process.env.STORAGE_URL ?? process.env.DATABASE_DATABASE_URL ?? "";
+const local = URL_BANCO.includes("localhost") || URL_BANCO.includes("/tmp");
+
 const g = globalThis as unknown as { _sql?: postgres.Sql; _pronto?: Promise<void> };
 
 export const sql =
   g._sql ??
-  (g._sql = postgres(process.env.DATABASE_URL ?? process.env.POSTGRES_URL ?? "", {
-    ssl: process.env.DATABASE_URL?.includes("localhost") || process.env.DATABASE_URL?.includes("/tmp") ? false : "require",
+  (g._sql = postgres(URL_BANCO, {
+    ssl: local ? false : "require",
     max: 3,
     prepare: false,
   }));
