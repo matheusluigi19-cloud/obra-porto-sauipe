@@ -43,6 +43,8 @@ async function preparar() {
           ${(l.pago_por as string) ?? null}, ${(l.obs as string) ?? null}, ${"planilha linha " + l.linha_excel})`;
     }
   }
+  // Correções informadas pelo Matheus depois da primeira importação (só mexem se ainda estiver vazio)
+  await sql`update lancamentos set valor = 750 where origem = 'planilha linha 35' and valor is null`;
 }
 
 export function pronto() {

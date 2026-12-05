@@ -28,12 +28,12 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
         <input type="text" name="usuario" autoComplete="username" defaultValue="obra-porto" className="hidden" aria-hidden />
         <label className="text-lg">
           Senha
-          <input name="senha" type="password" autoComplete="current-password" autoFocus className="mt-2 w-full rounded-xl border border-stone-300 p-4 text-xl" />
+          <input name="senha" type="password" autoComplete="current-password" autoFocus className="mt-2 w-full rounded-xl border border-stone-700 p-4 text-xl" />
         </label>
         <label className="flex items-center gap-3 text-lg">
           <input type="checkbox" name="lembrar" defaultChecked className="h-6 w-6" /> Lembrar neste aparelho
         </label>
-        {erro && <p className="text-lg text-red-700">Senha errada. Tente de novo.</p>}
+        {erro && <p className="text-lg text-red-400">Senha errada. Tente de novo.</p>}
         <button className="rounded-xl bg-blue-700 p-4 text-xl font-semibold text-white">Entrar</button>
       </form>
     </main>

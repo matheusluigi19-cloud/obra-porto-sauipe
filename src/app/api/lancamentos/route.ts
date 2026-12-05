@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { listar, inserir, atualizar, apagar } from "@/lib/db";
 import { LancamentoSchema } from "@/lib/validar";
+import { papelAtual } from "@/lib/sessao";
 
 export async function GET() {
-  return NextResponse.json(await listar());
+  const ls = await listar();
+  // a família não vê quem pagou cada gasto
+  if ((await papelAtual()) !== "admin") return NextResponse.json(ls.map((l) => ({ ...l, pago_por: null })));
+  return NextResponse.json(ls);
 }
 
 export async function POST(req: Request) {

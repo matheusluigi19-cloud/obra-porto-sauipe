@@ -4,7 +4,7 @@ import { AREAS, TIPOS, UNIDADES, PESSOAS, type Lancamento } from "@/lib/obra";
 
 export type Rascunho = Omit<Lancamento, "id" | "criado_em" | "origem"> & { id?: number };
 
-const campo = "mt-1 w-full rounded-xl border border-stone-300 bg-white p-3 text-lg";
+const campo = "mt-1 w-full rounded-xl border border-stone-700 bg-stone-900 p-3 text-lg";
 
 export default function FormLancamento({
   inicial,
@@ -87,7 +87,7 @@ export default function FormLancamento({
           {salvando ? "Salvando..." : textoSalvar}
         </button>
         {onCancelar && (
-          <button type="button" onClick={onCancelar} className="rounded-xl border border-stone-300 p-4 text-lg">
+          <button type="button" onClick={onCancelar} className="rounded-xl border border-stone-700 p-4 text-lg">
             Cancelar
           </button>
         )}

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  --serie: #257de0;
+  color-scheme: dark;
+  --serie: #338ced;
 }
-html { font-size: 17px; }
+html { font-size: 17px; background: #0c0a09; }

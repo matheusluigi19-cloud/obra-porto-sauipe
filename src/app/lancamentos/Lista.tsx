@@ -25,7 +25,7 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
     (l) =>
       (!area || l.area === area) &&
       (!pessoa || l.pago_por === pessoa) &&
-      (!pendentes || l.valor == null || !l.pago_por) &&
+      (!pendentes || l.valor == null || (podeEditar && !l.pago_por)) &&
       (!busca || `${l.descricao} ${l.fornecedor ?? ""}`.toLowerCase().includes(busca.toLowerCase())),
   );
   const soma = filtrados.reduce((s, l) => s + (l.valor ?? 0), 0);
@@ -50,13 +50,13 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
     carregar();
   }
 
-  const sel = "rounded-xl border border-stone-300 bg-white p-3 text-base";
+  const sel = "rounded-xl border border-stone-700 bg-stone-900 p-3 text-base";
 
   if (editando)
     return (
       <main className="mx-auto max-w-xl p-4 md:p-8">
         <h1 className="mb-4 text-2xl font-bold">{editando.id ? "Editar gasto" : "Novo gasto"}</h1>
-        {erro && <p className="mb-3 text-lg text-red-700">{erro}</p>}
+        {erro && <p className="mb-3 text-lg text-red-400">{erro}</p>}
         <FormLancamento inicial={editando} onSalvar={salvar} onCancelar={() => setEditando(null)} />
         {editando.comprovante_url && (
           <a href={editando.comprovante_url} target="_blank" className="mt-4 block">
@@ -65,7 +65,7 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
           </a>
         )}
         {editando.id && (
-          <button onClick={() => excluir(editando.id!)} className="mt-6 w-full rounded-xl border border-red-300 p-4 text-lg text-red-700">
+          <button onClick={() => excluir(editando.id!)} className="mt-6 w-full rounded-xl border border-red-800 p-4 text-lg text-red-400">
             Apagar este gasto
           </button>
         )}
@@ -86,10 +86,12 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
           <option value="">Todas as áreas</option>
           {AREAS.map((a) => <option key={a}>{a}</option>)}
         </select>
-        <select value={pessoa} onChange={(e) => setPessoa(e.target.value)} className={sel}>
-          <option value="">Todos que pagaram</option>
-          {pessoas.map((p) => <option key={p}>{p}</option>)}
-        </select>
+        {podeEditar && (
+          <select value={pessoa} onChange={(e) => setPessoa(e.target.value)} className={sel}>
+            <option value="">Todos que pagaram</option>
+            {pessoas.map((p) => <option key={p}>{p}</option>)}
+          </select>
+        )}
         <label className={`${sel} flex items-center gap-2`}>
           <input type="checkbox" checked={pendentes} onChange={(e) => setPendentes(e.target.checked)} /> Só com falta de informação
         </label>
@@ -101,20 +103,21 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
           <p className="text-lg">
             {filtrados.length} gastos · <b>{brl(soma)}</b>
           </p>
-          <ul className="divide-y divide-stone-100 rounded-2xl border border-stone-200 bg-white">
+          <ul className="divide-y divide-stone-800 rounded-2xl border border-stone-700 bg-stone-900">
             {filtrados.map((l) => (
               <li key={l.id}>
                 <button onClick={() => (podeEditar ? setEditando(l) : l.comprovante_url && window.open(l.comprovante_url))} className="flex w-full justify-between gap-3 p-4 text-left text-base">
                   <span>
                     <b>{l.descricao}</b>
-                    {l.quantidade != null && <span className="text-stone-600"> · {String(l.quantidade).replace(".", ",")} {l.unidade}</span>}
+                    {l.quantidade != null && <span className="text-stone-300"> · {String(l.quantidade).replace(".", ",")} {l.unidade}</span>}
                     <br />
-                    <span className="text-stone-600">
-                      {dataBR(l.data)} · {l.area} · {l.fornecedor ?? "sem fornecedor"} · pago por {l.pago_por ?? "?"}
+                    <span className="text-stone-300">
+                      {dataBR(l.data)} · {l.area} · {l.fornecedor ?? "sem fornecedor"}
+                      {podeEditar && ` · pago por ${l.pago_por ?? "?"}`}
                       {l.comprovante_url && " · tem foto"}
                     </span>
                   </span>
-                  <span className={`shrink-0 font-semibold tabular-nums ${l.valor == null ? "text-amber-700" : ""}`}>{brl(l.valor)}</span>
+                  <span className={`shrink-0 font-semibold tabular-nums ${l.valor == null ? "text-amber-400" : ""}`}>{brl(l.valor)}</span>
                 </button>
               </li>
             ))}

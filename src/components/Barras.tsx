@@ -10,11 +10,11 @@ export default function Barras({ itens }: { itens: { nome: string; valor: number
           <div className="flex justify-between gap-3 text-base">
             <span>
               {i.nome}
-              {i.nota && <span className="ml-2 text-sm text-stone-500">{i.nota}</span>}
+              {i.nota && <span className="ml-2 text-sm text-stone-400">{i.nota}</span>}
             </span>
             <span className="font-semibold tabular-nums">{brl(i.valor)}</span>
           </div>
-          <div className="mt-1 h-3 w-full rounded-r bg-stone-100">
+          <div className="mt-1 h-3 w-full rounded-r bg-stone-800">
             <div className="h-3 rounded-r-[4px]" style={{ width: `${(i.valor / max) * 100}%`, background: "var(--serie)", minWidth: i.valor > 0 ? 2 : 0 }} />
           </div>
         </li>

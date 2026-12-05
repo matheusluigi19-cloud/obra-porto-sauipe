@@ -385,7 +385,7 @@
   "fornecedor": "UELBER",
   "quantidade": 1,
   "unidade": "DIAS",
-  "valor": null,
+  "valor": 750,
   "pago_por": "MATHEUS",
   "comprovante": null,
   "obs": null,
