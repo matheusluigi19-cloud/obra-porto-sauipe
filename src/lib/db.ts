@@ -1,6 +1,6 @@
 import postgres from "postgres";
 import seed from "../../data/seed.json";
-import type { Lancamento } from "./obra";
+import { CONFIG_PADRAO, type Config, type Lancamento } from "./obra";
 
 const URL_BANCO =
   process.env.DATABASE_URL ?? process.env.POSTGRES_URL ?? process.env.STORAGE_URL ?? process.env.DATABASE_DATABASE_URL ?? "";
@@ -34,6 +34,7 @@ async function preparar() {
       origem text not null default 'site',
       criado_em timestamptz not null default now()
     )`;
+  await sql`create table if not exists config (chave text primary key, valor jsonb not null, atualizado_em timestamptz not null default now())`;
   const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from lancamentos`;
   if (n === 0) {
     for (const l of seed as Record<string, unknown>[]) {
@@ -90,4 +91,32 @@ export async function atualizar(id: number, l: Partial<NovoLancamento>) {
 export async function apagar(id: number) {
   await pronto();
   await sql`delete from lancamentos where id = ${id}`;
+}
+
+export async function lerConfig(): Promise<Config> {
+  await pronto();
+  const [r] = await sql<{ valor: Partial<Config> }[]>`select valor from config where chave = 'obra'`;
+  return { ...CONFIG_PADRAO, ...(r?.valor ?? {}) };
+}
+
+// Salva os ajustes. "renomear" troca o nome antigo pelo novo também nos gastos já lançados.
+export async function salvarConfig(cfg: Config, renomear: { campo: "area" | "tipo" | "pago_por"; de: string; para: string }[] = []) {
+  await pronto();
+  await sql.begin(async (tx) => {
+    for (const r of renomear) {
+      if (!r.de || !r.para || r.de === r.para) continue;
+      await tx`update lancamentos set ${tx(r.campo)} = ${r.para} where ${tx(r.campo)} = ${r.de}`;
+    }
+    await tx`insert into config (chave, valor) values ('obra', ${tx.json(cfg)})
+      on conflict (chave) do update set valor = excluded.valor, atualizado_em = now()`;
+  });
+}
+
+export async function contarUso() {
+  await pronto();
+  const rs = await sql<{ campo: string; nome: string; n: number }[]>`
+    select 'area' as campo, area as nome, count(*)::int as n from lancamentos group by area
+    union all select 'tipo', tipo, count(*)::int from lancamentos group by tipo
+    union all select 'pago_por', coalesce(pago_por, ''), count(*)::int from lancamentos group by pago_por`;
+  return rs.map((r) => ({ ...r }));
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { listar } from "@/lib/db";
-import { brl, dataBR, resumo, RATEIO, KITNETS } from "@/lib/obra";
+import { listar, lerConfig } from "@/lib/db";
+import { brl, dataBR, resumo } from "@/lib/obra";
 import Barras from "@/components/Barras";
 import { papelAtual } from "@/lib/sessao";
 
@@ -19,9 +19,12 @@ export const dynamic = "force-dynamic";
 export default async function Painel() {
   const ls = await listar();
   const admin = (await papelAtual()) === "admin";
-  const r = resumo(ls);
+  const cfg = await lerConfig();
+  const r = resumo(ls, cfg);
+  const RATEIO = cfg.rateio;
+  const nomesComuns = r.porArea.filter((a) => a.comum).map((a) => a.nome.toLowerCase());
   const ultimos = ls.slice(0, 5);
-  const kitnetsComGasto = r.porArea.filter((a) => !a.comum && a.valor > 0);
+  const outras = r.porArea.filter((a) => !a.comum);
 
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-5 p-4 pb-8 md:p-8">
@@ -62,15 +65,15 @@ export default async function Painel() {
 
       <div className="grid gap-5 md:grid-cols-2">
         <Cartao titulo="Áreas comuns (divididas)">
-          <p className="text-base text-stone-300">Preparação do terreno, quiosque e piscina</p>
+          <p className="text-base text-stone-300">{nomesComuns.join(", ").replace(/^./, (c) => c.toUpperCase())}</p>
           <p className="mt-1 text-3xl font-bold tabular-nums">{brl(r.totalComum)}</p>
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-stone-800 p-3">
-              <p className="text-base text-stone-300">Parte do pai ({RATEIO.pai * 100}%)</p>
+              <p className="text-base text-stone-300">Parte do pai ({Math.round(RATEIO.pai * 100)}%)</p>
               <p className="text-xl font-bold tabular-nums">{brl(r.totalComum * RATEIO.pai)}</p>
             </div>
             <div className="rounded-xl bg-stone-800 p-3">
-              <p className="text-base text-stone-300">Parte da tia ({RATEIO.tia * 100}%)</p>
+              <p className="text-base text-stone-300">Parte da tia ({Math.round(RATEIO.tia * 100)}%)</p>
               <p className="text-xl font-bold tabular-nums">{brl(r.totalComum * RATEIO.tia)}</p>
             </div>
           </div>
@@ -98,12 +101,12 @@ export default async function Painel() {
           <Barras itens={r.porArea.filter((a) => a.comum).map((a) => ({ nome: a.nome, valor: a.valor }))} />
         </Cartao>
 
-        <Cartao titulo="Kitnets">
-          <p className="mb-3 text-base text-stone-300">Não entram na divisão das áreas comuns. Total: <b>{brl(r.totalKitnets)}</b></p>
-          {kitnetsComGasto.length ? (
-            <Barras itens={KITNETS.map((k) => ({ nome: k, valor: r.porArea.find((a) => a.nome === k)?.valor ?? 0 }))} />
+        <Cartao titulo="Kitnets e outras áreas">
+          <p className="mb-3 text-base text-stone-300">Não entram na divisão entre pai e tia. Total: <b>{brl(r.totalOutras)}</b></p>
+          {outras.some((a) => a.valor > 0) ? (
+            <Barras itens={outras.map((a) => ({ nome: a.nome, valor: a.valor }))} />
           ) : (
-            <p className="text-base text-stone-400">Nenhum gasto lançado nas kitnets ainda.</p>
+            <p className="text-base text-stone-400">Nenhum gasto lançado nessas áreas ainda.</p>
           )}
         </Cartao>
       </div>

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { AREAS, TIPOS, UNIDADES, PESSOAS, type Lancamento } from "@/lib/obra";
+import type { Config, Lancamento } from "@/lib/obra";
 
 export type Rascunho = Omit<Lancamento, "id" | "criado_em" | "origem"> & { id?: number };
 
@@ -11,7 +11,9 @@ export default function FormLancamento({
   onSalvar,
   onCancelar,
   textoSalvar = "Salvar",
+  cfg,
 }: {
+  cfg: Config;
   inicial: Rascunho;
   onSalvar: (l: Rascunho) => Promise<void> | void;
   onCancelar?: () => void;
@@ -51,13 +53,13 @@ export default function FormLancamento({
       <label>
         Tipo
         <select className={campo} value={l.tipo} onChange={(e) => set("tipo", e.target.value)}>
-          {TIPOS.map((t) => <option key={t}>{t}</option>)}
+          {[...new Set([...cfg.tipos, l.tipo])].map((t) => <option key={t}>{t}</option>)}
         </select>
       </label>
       <label className="col-span-2">
         Área
         <select className={campo} value={l.area} onChange={(e) => set("area", e.target.value)}>
-          {AREAS.map((a) => <option key={a}>{a}</option>)}
+          {[...new Set([...cfg.areas.map((a) => a.nome), l.area])].map((a) => <option key={a}>{a}</option>)}
         </select>
       </label>
       <label className="col-span-2">
@@ -71,12 +73,12 @@ export default function FormLancamento({
       <label>
         Unidade
         <input className={campo} list="unidades" value={l.unidade ?? ""} onChange={(e) => set("unidade", e.target.value)} />
-        <datalist id="unidades">{UNIDADES.map((u) => <option key={u} value={u} />)}</datalist>
+        <datalist id="unidades">{cfg.unidades.map((u) => <option key={u} value={u} />)}</datalist>
       </label>
       <label className="col-span-2">
         Quem pagou
         <input className={campo} list="pessoas" value={l.pago_por ?? ""} onChange={(e) => set("pago_por", e.target.value)} />
-        <datalist id="pessoas">{PESSOAS.map((p) => <option key={p.nome} value={p.nome} />)}</datalist>
+        <datalist id="pessoas">{cfg.pessoas.map((p) => <option key={p.nome} value={p.nome} />)}</datalist>
       </label>
       <label className="col-span-2">
         Observações

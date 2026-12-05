@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { brl, dataBR } from "@/lib/obra";
+import { CONFIG_PADRAO, brl, dataBR, type Config } from "@/lib/obra";
 import FormLancamento, { type Rascunho } from "@/components/FormLancamento";
 
 type Proposta = Rascunho & { estado?: "pendente" | "gravado" | "descartado" | "editando" };
@@ -28,6 +28,7 @@ export default function Chat() {
   const [texto, setTexto] = useState("");
   const [foto, setFoto] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [cfg, setCfg] = useState<Config>(CONFIG_PADRAO);
   const fim = useRef<HTMLDivElement>(null);
   const inputFoto = useRef<HTMLInputElement>(null);
 
@@ -37,6 +38,7 @@ export default function Chat() {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- carrega histórico salvo no aparelho
       if (s) setMsgs(JSON.parse(s));
     } catch {}
+    fetch("/api/config").then((r) => r.json()).then((d) => setCfg(d.cfg));
   }, []);
   useEffect(() => {
     // fotos antigas não ficam guardadas no celular, só o texto
@@ -89,7 +91,7 @@ export default function Chat() {
       body: JSON.stringify({ ...dados, origem: "chat" }),
     });
     if (r.ok) mudar(iMsg, iProp, { ...p, estado: "gravado" });
-    else alert("Não consegui gravar. Toque em Corrigir e confira os campos.");
+    else alert((await r.json().catch(() => ({}))).erro ?? "Não consegui gravar. Toque em Corrigir e confira os campos.");
   }
 
   return (
@@ -104,7 +106,7 @@ export default function Chat() {
           {m.propostas?.map((p, j) => (
             <div key={j} className="w-full rounded-2xl border-2 border-blue-800 bg-blue-950 p-4 text-base">
               {p.estado === "editando" ? (
-                <FormLancamento inicial={p} textoSalvar="Confirmar e gravar" onSalvar={(l) => gravar(i, j, l)} onCancelar={() => mudar(i, j, { estado: "pendente" })} />
+                <FormLancamento cfg={cfg} inicial={p} textoSalvar="Confirmar e gravar" onSalvar={(l) => gravar(i, j, l)} onCancelar={() => mudar(i, j, { estado: "pendente" })} />
               ) : (
                 <>
                   <p className="text-lg font-bold">{p.descricao} · {brl(p.valor)}</p>

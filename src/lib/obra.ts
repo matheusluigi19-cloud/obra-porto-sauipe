@@ -1,21 +1,31 @@
-// Regras fixas da obra. Mude aqui se algo mudar na divisão.
+// Ajustes da obra. Ficam guardados no banco (tabela config) e o administrador
+// muda pela tela Ajustes. Estes são os valores iniciais, iguais à planilha.
 
-export const AREAS_COMUNS = ["Preparação do terreno", "Quiosque", "Piscina"] as const;
-export const KITNETS = Array.from({ length: 8 }, (_, i) => `Kitnet ${i + 1}`);
-export const AREAS = [...AREAS_COMUNS, ...KITNETS];
-export const TIPOS = ["Material", "Mão de obra", "Equipamento", "Outros"] as const;
-export const UNIDADES = ["UNI", "DIAS", "M³", "M²", "M", "KG", "SACO", "LATA", "VIAGEM"];
+export type Lado = "pai" | "tia" | null;
+export type Config = {
+  areas: { nome: string; comum: boolean }[]; // comum = entra na divisão pai/tia
+  tipos: string[];
+  unidades: string[];
+  pessoas: { nome: string; lado: Lado }[]; // lado = para quem o pagamento conta no acerto
+  rateio: { pai: number; tia: number }; // frações, somam 1
+};
 
-// Rateio das áreas comuns (aba Resumo da planilha original)
-export const RATEIO = { pai: 0.5, tia: 0.5 };
-
-// Quem paga as contas. "lado" diz para qual lado da família o pagamento conta
-// no acerto das áreas comuns. null = ainda não informado.
-export const PESSOAS: { nome: string; lado: "pai" | "tia" | null }[] = [
-  { nome: "MATHEUS", lado: null },
-  { nome: "LORENA", lado: null },
-  { nome: "ROGERSON", lado: null },
-];
+export const CONFIG_PADRAO: Config = {
+  areas: [
+    { nome: "Preparação do terreno", comum: true },
+    { nome: "Quiosque", comum: true },
+    { nome: "Piscina", comum: true },
+    ...Array.from({ length: 8 }, (_, i) => ({ nome: `Kitnet ${i + 1}`, comum: false })),
+  ],
+  tipos: ["Material", "Mão de obra", "Equipamento", "Outros"],
+  unidades: ["UNI", "DIAS", "M³", "M²", "M", "KG", "SACO", "LATA", "VIAGEM"],
+  pessoas: [
+    { nome: "MATHEUS", lado: null },
+    { nome: "LORENA", lado: null },
+    { nome: "ROGERSON", lado: null },
+  ],
+  rateio: { pai: 0.5, tia: 0.5 },
+};
 
 export type Lancamento = {
   id: number;
@@ -34,7 +44,6 @@ export type Lancamento = {
   criado_em: string;
 };
 
-export const ehComum = (area: string) => (AREAS_COMUNS as readonly string[]).includes(area);
 
 export function brl(v: number | null | undefined) {
   if (v == null) return "sem valor";
@@ -46,34 +55,37 @@ export function dataBR(iso: string) {
   return `${d}/${m}/${a}`;
 }
 
-export function resumo(ls: Lancamento[]) {
-  const soma = (f: (l: Lancamento) => boolean) =>
-    ls.filter(f).reduce((s, l) => s + (l.valor ?? 0), 0);
+export function resumo(ls: Lancamento[], cfg: Config) {
+  const comuns = new Set(cfg.areas.filter((a) => a.comum).map((a) => a.nome));
+  const ehComum = (area: string) => comuns.has(area);
+  const soma = (f: (l: Lancamento) => boolean) => ls.filter(f).reduce((s, l) => s + (l.valor ?? 0), 0);
 
   const total = soma(() => true);
-  const porTipo = TIPOS.map((t) => ({ nome: t, valor: soma((l) => l.tipo === t) }));
-  const outrosTipos = soma((l) => !(TIPOS as readonly string[]).includes(l.tipo));
-  if (outrosTipos) porTipo[3].valor += outrosTipos;
+  const porTipo = cfg.tipos.map((t) => ({ nome: t, valor: soma((l) => l.tipo === t) }));
+  const tiposFora = soma((l) => !cfg.tipos.includes(l.tipo));
+  if (tiposFora) porTipo.push({ nome: "Sem tipo cadastrado", valor: tiposFora });
 
-  const porArea = AREAS.map((a) => ({ nome: a, valor: soma((l) => l.area === a), comum: ehComum(a) }));
+  const nomesArea = [...cfg.areas.map((a) => a.nome), ...ls.map((l) => l.area).filter((a) => !cfg.areas.some((x) => x.nome === a))];
+  const porArea = Array.from(new Set(nomesArea)).map((a) => ({ nome: a, valor: soma((l) => l.area === a), comum: ehComum(a) }));
   const totalComum = soma((l) => ehComum(l.area));
-  const totalKitnets = soma((l) => !ehComum(l.area));
+  const totalOutras = soma((l) => !ehComum(l.area));
 
-  const nomes = Array.from(new Set([...PESSOAS.map((p) => p.nome), ...ls.map((l) => l.pago_por ?? "NÃO INFORMADO")]));
+  const SEM = "NÃO INFORMADO";
+  const nomes = Array.from(new Set([...cfg.pessoas.map((p) => p.nome), ...ls.map((l) => l.pago_por ?? SEM)]));
   const porPessoa = nomes
     .map((n) => ({
       nome: n,
-      valor: soma((l) => (l.pago_por ?? "NÃO INFORMADO") === n),
-      comum: soma((l) => (l.pago_por ?? "NÃO INFORMADO") === n && ehComum(l.area)),
-      lado: PESSOAS.find((p) => p.nome === n)?.lado ?? null,
+      valor: soma((l) => (l.pago_por ?? SEM) === n),
+      comum: soma((l) => (l.pago_por ?? SEM) === n && ehComum(l.area)),
+      lado: cfg.pessoas.find((p) => p.nome === n)?.lado ?? null,
     }))
-    .filter((p) => p.valor > 0 || PESSOAS.some((x) => x.nome === p.nome));
+    .filter((p) => p.valor > 0 || cfg.pessoas.some((x) => x.nome === p.nome));
 
-  // Acerto das áreas comuns: quanto cada lado deve x quanto cada lado já pagou
+  // Acerto das áreas comuns: quanto cada lado deve x quanto já pagou
   const ladosDefinidos = porPessoa.every((p) => p.comum === 0 || p.lado !== null);
   const acerto = ladosDefinidos
     ? (["pai", "tia"] as const).map((lado) => {
-        const deve = totalComum * RATEIO[lado];
+        const deve = totalComum * cfg.rateio[lado];
         const pagou = porPessoa.filter((p) => p.lado === lado).reduce((s, p) => s + p.comum, 0);
         return { lado, deve, pagou, saldo: pagou - deve };
       })
@@ -82,5 +94,5 @@ export function resumo(ls: Lancamento[]) {
   const pendencias = ls.filter((l) => l.valor == null || !l.pago_por);
   const semComprovante = ls.filter((l) => !l.comprovante_url).length;
 
-  return { total, porTipo, porArea, totalComum, totalKitnets, porPessoa, acerto, pendencias, semComprovante, qtd: ls.length };
+  return { total, porTipo, porArea, totalComum, totalOutras, porPessoa, acerto, pendencias, semComprovante, qtd: ls.length };
 }

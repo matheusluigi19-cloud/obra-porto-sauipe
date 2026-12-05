@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { AREAS, brl, dataBR, type Lancamento } from "@/lib/obra";
+import { CONFIG_PADRAO, brl, dataBR, type Config, type Lancamento } from "@/lib/obra";
 import FormLancamento, { type Rascunho } from "@/components/FormLancamento";
 
 const hoje = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
-const vazio: Rascunho = { data: hoje(), tipo: "Material", descricao: "", area: "Preparação do terreno", fornecedor: null, quantidade: null, unidade: "UNI", valor: null, pago_por: null, comprovante_url: null, obs: null };
+const vazio = (cfg: Config): Rascunho => ({ data: hoje(), tipo: cfg.tipos[0] ?? "", descricao: "", area: cfg.areas[0]?.nome ?? "", fornecedor: null, quantidade: null, unidade: "UNI", valor: null, pago_por: null, comprovante_url: null, obs: null });
 
 export default function Lista({ podeEditar }: { podeEditar: boolean }) {
   const sp = useSearchParams();
@@ -17,8 +17,12 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
   const [editando, setEditando] = useState<Rascunho | null>(null);
   const [erro, setErro] = useState("");
 
+  const [cfg, setCfg] = useState<Config>(CONFIG_PADRAO);
   const carregar = () => fetch("/api/lancamentos").then((r) => r.json()).then(setLs);
-  useEffect(() => { carregar(); }, []);
+  useEffect(() => {
+    carregar();
+    fetch("/api/config").then((r) => r.json()).then((d) => setCfg(d.cfg));
+  }, []);
 
   const pessoas = useMemo(() => Array.from(new Set((ls ?? []).map((l) => l.pago_por ?? ""))).filter(Boolean), [ls]);
   const filtrados = (ls ?? []).filter(
@@ -38,7 +42,7 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(dados),
     });
-    if (!r.ok) return setErro("Não consegui salvar. Confira os campos.");
+    if (!r.ok) return setErro((await r.json().catch(() => ({}))).erro ?? "Não consegui salvar. Confira os campos.");
     setEditando(null);
     carregar();
   }
@@ -57,7 +61,7 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
       <main className="mx-auto max-w-xl p-4 md:p-8">
         <h1 className="mb-4 text-2xl font-bold">{editando.id ? "Editar gasto" : "Novo gasto"}</h1>
         {erro && <p className="mb-3 text-lg text-red-400">{erro}</p>}
-        <FormLancamento inicial={editando} onSalvar={salvar} onCancelar={() => setEditando(null)} />
+        <FormLancamento cfg={cfg} inicial={editando} onSalvar={salvar} onCancelar={() => setEditando(null)} />
         {editando.comprovante_url && (
           <a href={editando.comprovante_url} target="_blank" className="mt-4 block">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -76,7 +80,7 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
     <main className="mx-auto flex max-w-5xl flex-col gap-4 p-4 pb-8 md:p-8">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Gastos</h1>
-        {podeEditar && <button onClick={() => setEditando(vazio)} className="rounded-xl bg-blue-700 px-4 py-3 text-base font-semibold text-white">
+        {podeEditar && <button onClick={() => setEditando(vazio(cfg))} className="rounded-xl bg-blue-700 px-4 py-3 text-base font-semibold text-white">
           + Novo gasto
         </button>}
       </div>
@@ -84,7 +88,7 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
         <input placeholder="Buscar" value={busca} onChange={(e) => setBusca(e.target.value)} className={`${sel} min-w-0 flex-1`} />
         <select value={area} onChange={(e) => setArea(e.target.value)} className={sel}>
           <option value="">Todas as áreas</option>
-          {AREAS.map((a) => <option key={a}>{a}</option>)}
+          {cfg.areas.map((a) => <option key={a.nome}>{a.nome}</option>)}
         </select>
         {podeEditar && (
           <select value={pessoa} onChange={(e) => setPessoa(e.target.value)} className={sel}>

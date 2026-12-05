@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { listar, inserir, atualizar, apagar } from "@/lib/db";
-import { LancamentoSchema } from "@/lib/validar";
+import { listar, inserir, atualizar, apagar, lerConfig } from "@/lib/db";
+import { LancamentoSchema, foraDosAjustes } from "@/lib/validar";
 import { papelAtual } from "@/lib/sessao";
 
 export async function GET() {
@@ -13,6 +13,8 @@ export async function GET() {
 export async function POST(req: Request) {
   const p = LancamentoSchema.safeParse(await req.json());
   if (!p.success) return NextResponse.json({ erro: "Dados inválidos", detalhes: p.error.issues }, { status: 400 });
+  const erro = foraDosAjustes(p.data, await lerConfig());
+  if (erro) return NextResponse.json({ erro }, { status: 400 });
   return NextResponse.json(await inserir(p.data));
 }
 
@@ -20,6 +22,8 @@ export async function PATCH(req: Request) {
   const id = Number(new URL(req.url).searchParams.get("id"));
   const p = LancamentoSchema.partial().safeParse(await req.json());
   if (!id || !p.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  const erro = foraDosAjustes(p.data, await lerConfig());
+  if (erro) return NextResponse.json({ erro }, { status: 400 });
   const r = await atualizar(id, p.data);
   return r ? NextResponse.json(r) : NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
 }
