@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CONFIG_PADRAO, brl, dataBR, type Config, type Lancamento } from "@/lib/obra";
+import { CONFIG_PADRAO, brl, dataBR, ehPdf, type Config, type Lancamento } from "@/lib/obra";
 import FormLancamento, { type Rascunho } from "@/components/FormLancamento";
 
 const hoje = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
@@ -72,8 +72,12 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
         <FormLancamento cfg={cfg} inicial={editando} onSalvar={salvar} onCancelar={() => setEditando(null)} />
         {editando.comprovante_url && (
           <a href={editando.comprovante_url} target="_blank" className="mt-4 block">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={editando.comprovante_url} alt="Comprovante" className="max-h-80 rounded-xl border" />
+            {ehPdf(editando.comprovante_url) ? (
+              <span className="block rounded-xl border border-stone-700 p-4 text-lg underline">Abrir comprovante em PDF</span>
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={editando.comprovante_url} alt="Comprovante" className="max-h-80 rounded-xl border" />
+            )}
           </a>
         )}
         {editando.id && (
@@ -112,7 +116,7 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
           <input type="checkbox" checked={pendentes} onChange={(e) => setPendentes(e.target.checked)} /> Só com falta de informação
         </label>
         <label className={`${sel} flex items-center gap-2`}>
-          <input type="checkbox" checked={semFoto} onChange={(e) => setSemFoto(e.target.checked)} /> Só sem foto
+          <input type="checkbox" checked={semFoto} onChange={(e) => setSemFoto(e.target.checked)} /> Só sem comprovante
         </label>
       </div>
       {feito && (
@@ -139,7 +143,7 @@ export default function Lista({ podeEditar }: { podeEditar: boolean }) {
                     <span className="text-stone-300">
                       {dataBR(l.data)} · {l.area} · {l.fornecedor ?? "sem fornecedor"}
                       {podeEditar && ` · pago por ${l.pago_por ?? "?"}`}
-                      {l.comprovante_url && " · tem foto"}
+                      {l.comprovante_url && " · tem comprovante"}
                     </span>
                   </span>
                   <span className={`shrink-0 font-semibold tabular-nums ${l.valor == null ? "text-[var(--espera)]" : ""}`}>{brl(l.valor)}</span>

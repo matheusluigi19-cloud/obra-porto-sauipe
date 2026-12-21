@@ -182,7 +182,7 @@ export default async function Painel() {
       </Cartao>
 
       <p className="text-center text-sm text-stone-400">
-        {r.semComprovante} de {r.qtd} gastos sem foto de comprovante.
+        {r.semComprovante} de {r.qtd} gastos sem comprovante.
         {admin && (
           <>
             {" "}

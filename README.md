@@ -5,7 +5,7 @@ Site para acompanhar os gastos da obra dos bangalôs. Tem três telas:
 - **Painel**: total gasto, lista "Esperando você" (pendências com um botão cada e um X para dispensar neste aparelho), por tipo, por área (com barra do previsto quando há orçamento), quem pagou, divisão das áreas comuns entre pai e tia, calendário do gasto por dia e por mês, e um quadrado por kitnet. Tocar num tipo, área ou pessoa abre a lista já filtrada.
 - **Gastos**: lista completa com busca e filtros. O administrador toca num gasto para corrigir ou apagar.
 - **Histórico** (só administrador, link no rodapé do painel e em Ajustes): tudo o que foi lançado, mudado ou apagado, pelo site ou pelo chat, com o valor de antes e o de depois. Começou a contar em 05/12/2026.
-- **Registrar** (só administrador): chat com a IA. Manda texto ou foto da nota, a IA monta o lançamento e só grava quando a pessoa toca em Confirmar.
+- **Registrar** (só administrador): chat com a IA. Manda texto, foto ou PDF da nota (dá para colar com Ctrl+V), a IA monta o lançamento e só grava quando a pessoa toca em Confirmar.
 
 Os 36 lançamentos da planilha `Controle Obra Porto de Sauipe.xlsx` (até 02/12/2026) estão em `data/seed.json` e entram sozinhos no banco na primeira vez que o site abre.
 
@@ -27,10 +27,10 @@ Na tela de entrada, "Lembrar neste aparelho" mantém a pessoa entrada por 1 ano;
    - `ANTHROPIC_API_KEY`: chave criada em console.anthropic.com
 3. Publique. Depois, no projeto, aba **Storage**:
    - **Create Database > Neon (Postgres)** e conecte ao projeto. Isso cria `DATABASE_URL`.
-   - **Create > Blob** e conecte ao projeto. Isso cria `BLOB_READ_WRITE_TOKEN` (guarda as fotos das notas).
+   - **Create > Blob** e conecte ao projeto. Isso cria `BLOB_READ_WRITE_TOKEN` (guarda as fotos e os PDFs das notas).
 4. Em **Deployments**, clique em **Redeploy** para o site pegar as variáveis novas.
 
-As fotos das notas ficam no Vercel Blob com link público, porém com endereço aleatório que só aparece dentro do site.
+As fotos e os PDFs das notas ficam no Vercel Blob com link público, porém com endereço aleatório que só aparece dentro do site.
 
 ## Mudar regras
 
