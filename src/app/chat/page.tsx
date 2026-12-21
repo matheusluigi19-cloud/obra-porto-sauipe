@@ -120,8 +120,10 @@ export default function Chat() {
               m.texto +
               (m.propostas?.length ? `\n[propus: ${m.propostas.map((p) => `${p.descricao} ${brl(p.valor)} (${p.estado ?? "pendente"})`).join("; ")}]` : "") +
               (m.ajustes?.length ? `\n[propus ajustes: ${m.ajustes.map((a) => `${a.resumo} (${a.estado}${a.erro ? ": " + a.erro : ""})`).join("; ")}]` : ""),
-            imagem: m.imagem,
-            pdf: m.pdf,
+            // o arquivo só vai junto na hora do envio; depois disso basta o endereço dele
+            imagem: m === nova ? m.imagem : undefined,
+            pdf: m === nova ? m.pdf : undefined,
+            anexoUrl: m.foto?.startsWith("https://") ? m.foto : undefined,
           })),
         }),
       });

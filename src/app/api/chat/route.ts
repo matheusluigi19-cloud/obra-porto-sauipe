@@ -24,6 +24,7 @@ function esquema(cfg: Config) {
     valor: z.number().nullable().describe("valor total em reais, null se não souber"),
     pago_por: z.string().nullable(),
     obs: z.string().nullable(),
+    comprovante: z.number().nullable().describe("número do anexo de onde saiu este gasto, mesmo que tenha vindo em mensagem anterior; null se não veio de anexo"),
   });
   return z.object({
     resposta: z.string().describe("o que dizer para a pessoa, em português simples e curto"),
@@ -32,7 +33,31 @@ function esquema(cfg: Config) {
   });
 }
 
-type MsgCliente = { papel: "pessoa" | "agente"; texto: string; imagem?: string; pdf?: string };
+type MsgCliente = { papel: "pessoa" | "agente"; texto: string; imagem?: string; pdf?: string; anexoUrl?: string };
+
+// Quantos comprovantes de mensagens anteriores a IA relê a cada resposta
+const MAX_ANTERIORES = 3;
+
+// Só vale endereço de comprovante guardado por este site
+function ehComprovante(url: unknown): url is string {
+  if (typeof url !== "string" || !URL.canParse(url)) return false;
+  const u = new URL(url);
+  return u.protocol === "https:" && u.hostname.endsWith(".public.blob.vercel-storage.com") && /^\/comprovantes\/[\w-]+\.(jpg|pdf)$/.test(u.pathname);
+}
+
+async function baixar(url: string): Promise<string | null> {
+  try {
+    const r = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+    return r.ok ? Buffer.from(await r.arrayBuffer()).toString("base64") : null;
+  } catch {
+    return null;
+  }
+}
+
+const blocoArquivo = (dados: string, pdf: boolean): Anthropic.Beta.BetaContentBlockParam =>
+  pdf
+    ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: dados } }
+    : { type: "image", source: { type: "base64", media_type: "image/jpeg", data: dados } };
 
 function hojeBahia() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia" }).format(new Date());
@@ -62,6 +87,7 @@ const sistema = (cfg: Config) => `Você é o assistente da obra dos bangalôs em
 Regras:
 - Responda em português do Brasil, frases curtas e simples, sem termos técnicos, sem travessão.
 - Nunca invente valor, data, quantidade ou quem pagou. Se a foto ou o PDF estiver ilegível ou faltar algo essencial (valor, área ou quem pagou), pergunte antes e deixe "lancamentos" vazio.
+- Os arquivos que a pessoa manda aparecem numerados (Anexo 1, Anexo 2). Em cada lançamento, ponha em "comprovante" o número do anexo de onde ele saiu, também quando o anexo veio antes e a pessoa só respondeu uma pergunta sua. Gasto que não tem relação com nenhum anexo fica com null.
 - Se a pessoa não disser a data, use a data da nota; se não houver, use hoje.
 - Uma nota com vários itens vira um lançamento por item, com o valor total de cada item (já com desconto, se houver). Se a pessoa preferir, pode ser um lançamento só com o total.
 - Áreas permitidas: ${cfg.areas.map((a) => a.nome).join(", ")}. As comuns (${cfg.areas.filter((a) => a.comum).map((a) => a.nome).join(", ")}) são divididas ${Math.round(cfg.rateio.pai * 100)}% pai e ${Math.round(cfg.rateio.tia * 100)}% tia. As outras não entram na divisão. Se não estiver claro a área, pergunte.
@@ -93,15 +119,26 @@ export async function POST(req: Request) {
     imagemUrl = blob.url;
   }
 
-  const messages: Anthropic.Beta.BetaMessageParam[] = mensagens.slice(-20).map((m, i, arr) => {
+  const recentes = mensagens.slice(-20);
+  const anteriores = recentes
+    .slice(0, -1)
+    .filter((m) => m.papel === "pessoa" && ehComprovante(m.anexoUrl))
+    .slice(-MAX_ANTERIORES);
+  const baixados = new Map(await Promise.all(anteriores.map(async (m) => [m, await baixar(m.anexoUrl!)] as const)));
+  // endereço de cada anexo, na ordem em que a IA vê: o Anexo 1 é o primeiro
+  const anexos: (string | null)[] = [];
+
+  const messages: Anthropic.Beta.BetaMessageParam[] = recentes.map((m, i, arr) => {
     if (m.papel === "agente") return { role: "assistant", content: m.texto || "(sem texto)" };
     const conteudo: Anthropic.Beta.BetaContentBlockParam[] = [];
-    if (m.pdf && i === arr.length - 1) {
-      conteudo.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: m.pdf } });
-    } else if (m.imagem && i === arr.length - 1) {
-      conteudo.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: m.imagem } });
-    } else if (m.imagem) {
-      conteudo.push({ type: "text", text: "[a pessoa mandou uma foto aqui]" });
+    const ehUltima = i === arr.length - 1;
+    const dados = ehUltima ? arquivo : baixados.get(m);
+    if (dados) {
+      anexos.push(ehUltima ? imagemUrl : m.anexoUrl!);
+      conteudo.push({ type: "text", text: `Anexo ${anexos.length}:` });
+      conteudo.push(blocoArquivo(dados, ehUltima ? !!m.pdf : m.anexoUrl!.endsWith(".pdf")));
+    } else if (ehComprovante(m.anexoUrl)) {
+      conteudo.push({ type: "text", text: "[a pessoa mandou um comprovante aqui]" });
     }
     conteudo.push({ type: "text", text: m.texto || (m.pdf ? "(PDF sem texto)" : "(foto sem texto)") });
     return { role: "user", content: conteudo };
@@ -126,13 +163,17 @@ export async function POST(req: Request) {
     const out = resp.parsed_output;
     return NextResponse.json({
       resposta: out.resposta,
-      lancamentos: out.lancamentos.map((l) => ({ ...l, comprovante_url: imagemUrl })),
+      lancamentos: out.lancamentos.map(({ comprovante, ...l }) => ({ ...l, comprovante_url: (comprovante != null && anexos[comprovante - 1]) || imagemUrl })),
       ajustes: out.ajustes,
       imagemUrl,
     });
   } catch (e) {
     console.error(e);
-    const msg = ultima.pdf && e instanceof Anthropic.BadRequestError ? "Não consegui abrir esse PDF. Se ele pede senha, mande uma foto ou um print dele." : e instanceof Anthropic.AuthenticationError ? "A chave da IA não está configurada certo." : e instanceof Anthropic.RateLimitError ? "A IA está ocupada. Tente de novo em um minuto." : "Deu um erro falando com a IA. Tente de novo.";
+    if (ultima.pdf && e instanceof Anthropic.BadRequestError) {
+      // sem o endereço, o PDF que a IA não abre não volta nas próximas mensagens da conversa
+      return NextResponse.json({ resposta: "Não consegui abrir esse PDF. Se ele pede senha, mande uma foto ou um print dele.", lancamentos: [], ajustes: [], imagemUrl: null });
+    }
+    const msg = e instanceof Anthropic.AuthenticationError ? "A chave da IA não está configurada certo." : e instanceof Anthropic.RateLimitError ? "A IA está ocupada. Tente de novo em um minuto." : "Deu um erro falando com a IA. Tente de novo.";
     return NextResponse.json({ resposta: msg, lancamentos: [], imagemUrl }, { status: 200 });
   }
 }
