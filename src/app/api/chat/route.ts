@@ -32,7 +32,7 @@ function esquema(cfg: Config) {
   });
 }
 
-type MsgCliente = { papel: "pessoa" | "agente"; texto: string; imagem?: string };
+type MsgCliente = { papel: "pessoa" | "agente"; texto: string; imagem?: string; pdf?: string };
 
 function hojeBahia() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia" }).format(new Date());
@@ -57,11 +57,11 @@ Gastos com informação faltando: ${r.pendencias.map((l) => `${dataBR(l.data)} $
 ${linhas}`;
 }
 
-const sistema = (cfg: Config) => `Você é o assistente da obra dos bangalôs em Porto de Sauípe (Bahia). Quem fala com você é da família, geralmente o pai, pelo celular. Ele manda texto ou foto de nota fiscal, recibo ou comprovante de pix, e você transforma isso em lançamentos de gasto. Também responde perguntas sobre os gastos usando a situação atual que vem abaixo.
+const sistema = (cfg: Config) => `Você é o assistente da obra dos bangalôs em Porto de Sauípe (Bahia). Quem fala com você é da família, geralmente o pai, pelo celular. Ele manda texto, foto ou PDF de nota fiscal, recibo ou comprovante de pix, e você transforma isso em lançamentos de gasto. Também responde perguntas sobre os gastos usando a situação atual que vem abaixo.
 
 Regras:
 - Responda em português do Brasil, frases curtas e simples, sem termos técnicos, sem travessão.
-- Nunca invente valor, data, quantidade ou quem pagou. Se a foto estiver ilegível ou faltar algo essencial (valor, área ou quem pagou), pergunte antes e deixe "lancamentos" vazio.
+- Nunca invente valor, data, quantidade ou quem pagou. Se a foto ou o PDF estiver ilegível ou faltar algo essencial (valor, área ou quem pagou), pergunte antes e deixe "lancamentos" vazio.
 - Se a pessoa não disser a data, use a data da nota; se não houver, use hoje.
 - Uma nota com vários itens vira um lançamento por item, com o valor total de cada item (já com desconto, se houver). Se a pessoa preferir, pode ser um lançamento só com o total.
 - Áreas permitidas: ${cfg.areas.map((a) => a.nome).join(", ")}. As comuns (${cfg.areas.filter((a) => a.comum).map((a) => a.nome).join(", ")}) são divididas ${Math.round(cfg.rateio.pai * 100)}% pai e ${Math.round(cfg.rateio.tia * 100)}% tia. As outras não entram na divisão. Se não estiver claro a área, pergunte.
@@ -82,21 +82,28 @@ export async function POST(req: Request) {
 
   const ultima = mensagens[mensagens.length - 1];
   let imagemUrl: string | null = null;
-  if (ultima.imagem && process.env.BLOB_READ_WRITE_TOKEN) {
-    const bytes = Buffer.from(ultima.imagem, "base64");
-    const blob = await put(`comprovantes/${hojeBahia()}-${crypto.randomUUID()}.jpg`, bytes, { access: "public", contentType: "image/jpeg" });
+  const arquivo = ultima.pdf ?? ultima.imagem;
+  if (ultima.pdf && !Buffer.from(ultima.pdf, "base64").subarray(0, 1024).includes("%PDF-")) {
+    return NextResponse.json({ resposta: "Esse arquivo não parece ser um PDF de verdade. Mande uma foto dele.", lancamentos: [], ajustes: [], imagemUrl: null });
+  }
+  if (arquivo && process.env.BLOB_READ_WRITE_TOKEN) {
+    const bytes = Buffer.from(arquivo, "base64");
+    const [extensao, contentType] = ultima.pdf ? ["pdf", "application/pdf"] : ["jpg", "image/jpeg"];
+    const blob = await put(`comprovantes/${hojeBahia()}-${crypto.randomUUID()}.${extensao}`, bytes, { access: "public", contentType });
     imagemUrl = blob.url;
   }
 
   const messages: Anthropic.Beta.BetaMessageParam[] = mensagens.slice(-20).map((m, i, arr) => {
     if (m.papel === "agente") return { role: "assistant", content: m.texto || "(sem texto)" };
     const conteudo: Anthropic.Beta.BetaContentBlockParam[] = [];
-    if (m.imagem && i === arr.length - 1) {
+    if (m.pdf && i === arr.length - 1) {
+      conteudo.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: m.pdf } });
+    } else if (m.imagem && i === arr.length - 1) {
       conteudo.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: m.imagem } });
     } else if (m.imagem) {
       conteudo.push({ type: "text", text: "[a pessoa mandou uma foto aqui]" });
     }
-    conteudo.push({ type: "text", text: m.texto || "(foto sem texto)" });
+    conteudo.push({ type: "text", text: m.texto || (m.pdf ? "(PDF sem texto)" : "(foto sem texto)") });
     return { role: "user", content: conteudo };
   });
   // a conversa precisa começar com a pessoa
@@ -125,7 +132,7 @@ export async function POST(req: Request) {
     });
   } catch (e) {
     console.error(e);
-    const msg = e instanceof Anthropic.AuthenticationError ? "A chave da IA não está configurada certo." : e instanceof Anthropic.RateLimitError ? "A IA está ocupada. Tente de novo em um minuto." : "Deu um erro falando com a IA. Tente de novo.";
+    const msg = ultima.pdf && e instanceof Anthropic.BadRequestError ? "Não consegui abrir esse PDF. Se ele pede senha, mande uma foto ou um print dele." : e instanceof Anthropic.AuthenticationError ? "A chave da IA não está configurada certo." : e instanceof Anthropic.RateLimitError ? "A IA está ocupada. Tente de novo em um minuto." : "Deu um erro falando com a IA. Tente de novo.";
     return NextResponse.json({ resposta: msg, lancamentos: [], imagemUrl }, { status: 200 });
   }
 }

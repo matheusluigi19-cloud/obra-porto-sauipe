@@ -13,7 +13,7 @@ const NOMES: Record<string, string> = {
   unidade: "unidade",
   valor: "valor",
   pago_por: "quem pagou",
-  comprovante_url: "foto",
+  comprovante_url: "comprovante",
   obs: "observação",
 };
 
@@ -21,7 +21,7 @@ function mostrar(campo: string, v: unknown) {
   if (v == null || v === "") return "vazio";
   if (campo === "valor") return brl(Number(v));
   if (campo === "data") return dataBR(String(v));
-  if (campo === "comprovante_url") return "com foto";
+  if (campo === "comprovante_url") return "com comprovante";
   return String(v);
 }
 

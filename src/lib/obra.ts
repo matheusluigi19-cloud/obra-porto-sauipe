@@ -187,13 +187,13 @@ export function avisos(ls: Lancamento[], r: Resumo, admin: boolean): Aviso[] {
       });
   }
 
-  // só os gastos lançados pelo site; os da planilha nunca tiveram foto
+  // só os gastos lançados pelo site; os da planilha nunca tiveram comprovante
   const semFoto = ls.filter((l) => !l.comprovante_url && !l.origem.startsWith("planilha"));
   if (semFoto.length)
     out.push({
       chave: `semfoto:${ids(semFoto)}`,
       nivel: "espera",
-      titulo: plural(semFoto.length, "1 gasto novo sem foto do comprovante", "# gastos novos sem foto do comprovante"),
+      titulo: plural(semFoto.length, "1 gasto novo sem comprovante", "# gastos novos sem comprovante"),
       frase: `${lista(semFoto)}.`,
       botao: "Ver",
       href: "/lancamentos?semfoto=1",
@@ -201,6 +201,9 @@ export function avisos(ls: Lancamento[], r: Resumo, admin: boolean): Aviso[] {
 
   return out;
 }
+
+// O comprovante pode ser foto ou PDF; o endereço salvo termina com a extensão do arquivo
+export const ehPdf = (url: string) => /\.pdf($|[?#])/i.test(url);
 
 // Soma por dia (YYYY-MM-DD) e por mês (YYYY-MM), só dos gastos com valor
 export function porDia(ls: Lancamento[]) {
